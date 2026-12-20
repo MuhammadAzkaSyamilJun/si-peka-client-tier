@@ -18,15 +18,43 @@ public class FormPanel extends JPanel {
     private static final int DEFAULT_COLUMNS = 3;
     private static final String FIELD_HEIGHT = "h 36!";
 
+    private final int desktopColumns;
+    private int activeColumns;
+
     public FormPanel() {
         this(DEFAULT_COLUMNS);
     }
 
     public FormPanel(int columns) {
         super(new MigLayout(
-                "wrap " + Math.max(1, columns) + ", fillx, insets 4 0 4 0, gapx 18, gapy 12",
+                buildLayoutConstraints(Math.max(1, columns)),
                 buildColumnConstraints(Math.max(1, columns))));
+        this.desktopColumns = Math.max(1, columns);
+        this.activeColumns = this.desktopColumns;
         setOpaque(false);
+    }
+
+    public int getDesktopColumns() {
+        return desktopColumns;
+    }
+
+    /** Mengubah jumlah kolom form secara dinamis saat panel di-resize. */
+    public void setColumns(int columns) {
+        int target = Math.max(1, columns);
+        if (target == activeColumns) {
+            return;
+        }
+        activeColumns = target;
+        if (getLayout() instanceof MigLayout mig) {
+            mig.setLayoutConstraints(buildLayoutConstraints(target));
+            mig.setColumnConstraints(buildColumnConstraints(target));
+            revalidate();
+            repaint();
+        }
+    }
+
+    private static String buildLayoutConstraints(int columns) {
+        return "wrap " + columns + ", fillx, insets 4 0 4 0, gapx 18, gapy 12";
     }
 
     public void addField(String label, JComponent field) {

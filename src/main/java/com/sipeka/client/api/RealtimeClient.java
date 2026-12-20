@@ -21,15 +21,31 @@ public final class RealtimeClient {
 
     private final String wsUrl;
     private final Consumer<String> onEvent;
+    private final Consumer<Boolean> onStatusChanged;
     private WebSocketClient client;
 
     public RealtimeClient(Consumer<String> onEvent) {
-        this(System.getProperty("sipeka.ws.url", DEFAULT_WS_URL), onEvent);
+        this(System.getProperty("sipeka.ws.url", DEFAULT_WS_URL), onEvent, null);
+    }
+
+    public RealtimeClient(Consumer<String> onEvent, Consumer<Boolean> onStatusChanged) {
+        this(System.getProperty("sipeka.ws.url", DEFAULT_WS_URL), onEvent, onStatusChanged);
     }
 
     public RealtimeClient(String wsUrl, Consumer<String> onEvent) {
+        this(wsUrl, onEvent, null);
+    }
+
+    public RealtimeClient(String wsUrl, Consumer<String> onEvent, Consumer<Boolean> onStatusChanged) {
         this.wsUrl = wsUrl;
         this.onEvent = onEvent;
+        this.onStatusChanged = onStatusChanged;
+    }
+
+    private void notifyStatus(boolean connected) {
+        if (onStatusChanged != null) {
+            SwingUtilities.invokeLater(() -> onStatusChanged.accept(connected));
+        }
     }
 
     public void start() {
@@ -37,6 +53,7 @@ public final class RealtimeClient {
             client = new WebSocketClient(URI.create(wsUrl)) {
                 @Override
                 public void onOpen(ServerHandshake handshake) {
+                    notifyStatus(true);
                     send("ping");
                 }
 
@@ -58,16 +75,19 @@ public final class RealtimeClient {
                 @Override
                 public void onClose(int code, String reason, boolean remote) {
                     LOGGER.log(Level.FINE, "WebSocket ditutup: {0}", reason);
+                    notifyStatus(false);
                 }
 
                 @Override
                 public void onError(Exception ex) {
                     LOGGER.log(Level.FINE, "WebSocket tidak tersedia: {0}", ex.getMessage());
+                    notifyStatus(false);
                 }
             };
             client.connect();
         } catch (Exception ex) {
             LOGGER.log(Level.FINE, "Gagal inisialisasi WebSocket: {0}", ex.getMessage());
+            notifyStatus(false);
         }
     }
 

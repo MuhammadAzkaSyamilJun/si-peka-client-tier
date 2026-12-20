@@ -17,6 +17,8 @@ import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.List;
 
 /**
@@ -95,6 +97,34 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         card.add(UiFactory.createTableScrollPane(table));
         card.add(lblStatus);
         add(card);
+
+        installResponsiveListener();
+    }
+
+    private void installResponsiveListener() {
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updateResponsiveColumns();
+            }
+        });
+    }
+
+    private void updateResponsiveColumns() {
+        if (formPanel == null || getWidth() <= 0) {
+            return;
+        }
+        int width = getWidth();
+        int desktopCols = formPanel.getDesktopColumns();
+        int targetCols;
+        if (width <= 520) {
+            targetCols = 1;
+        } else if (width <= 700) {
+            targetCols = desktopCols <= 2 ? 1 : 2;
+        } else {
+            targetCols = desktopCols;
+        }
+        formPanel.setColumns(targetCols);
     }
 
     /** Subclass dapat menyesuaikan jumlah kolom grid form (default: 3 kolom). */

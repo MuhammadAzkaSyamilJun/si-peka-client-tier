@@ -238,8 +238,22 @@ public class MainFrame extends JFrame {
     }
 
     private void startRealtime() {
-        realtimeClient = new RealtimeClient(this::handleRealtimeEvent);
+        realtimeClient = new RealtimeClient(this::handleRealtimeEvent, this::updateRealtimeBadge);
         realtimeClient.start();
+    }
+
+    private void updateRealtimeBadge(boolean connected) {
+        if (connected) {
+            lblServerStatus.configure("● Online",
+                    UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+            lblServerStatus.setToolTipText("WebSocket Realtime aktif & terhubung");
+        } else {
+            lblServerStatus.configure("● Offline",
+                    UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+            lblServerStatus.setToolTipText("WebSocket Realtime terputus / tidak aktif");
+        }
+        lblServerStatus.revalidate();
+        lblServerStatus.repaint();
     }
 
     private void stopRealtime() {
