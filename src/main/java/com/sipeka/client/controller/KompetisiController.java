@@ -1,7 +1,5 @@
 package com.sipeka.client.controller;
 
-import com.google.gson.reflect.TypeToken;
-import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.api.ApiException;
 import com.sipeka.client.model.FaseKompetisi;
 import com.sipeka.client.model.Klasemen;
@@ -19,9 +17,6 @@ import com.sipeka.client.worker.ApiWorker;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.io.IOException;
-import java.lang.reflect.Type;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -31,6 +26,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Controller MVC untuk Modul 3 — Kompetisi:
@@ -38,11 +35,11 @@ import java.util.Set;
  * pemfilteran &amp; pencarian klasemen, pembaruan skor, serta fallback data sampel.
  */
 public final class KompetisiController {
+    private static final Logger LOGGER = Logger.getLogger(KompetisiController.class.getName());
     private static final String FASE_ENDPOINT = "/fase";
     private static final String PERTANDINGAN_ENDPOINT = "/pertandingan";
     private static final String KLASEMEN_ENDPOINT = "/klasemen";
     private static final String PENGATURAN_ENDPOINT = "/pengaturan";
-    private static final Type KLASEMEN_LIST_TYPE = TypeToken.getParameterized(List.class, Klasemen.class).getType();
     private static final Set<String> VALID_STATUS = Set.of(
             Pertandingan.STATUS_TERJADWAL,
             Pertandingan.STATUS_LIVE,
@@ -136,7 +133,8 @@ public final class KompetisiController {
                     loading = false;
                     sampleMode = false;
                     applySnapshot(snapshot);
-                    view.setStatus("● Terhubung ke server (" + ApiClient.getInstance().getBaseUrl() + ")", UiTheme.SUCCESS);
+                    view.setStatus("● Terhubung ke server (" + faseService.getEndpoint() + ", "
+                            + pertandinganService.getEndpoint() + ", " + klasemenService.getEndpoint() + ")", UiTheme.SUCCESS);
                     view.setRefreshEnabled(true);
                     if (reloadPending) {
                         reloadPending = false;
@@ -146,8 +144,7 @@ public final class KompetisiController {
                 error -> {
                     loading = false;
                     view.setRefreshEnabled(true);
-                    System.err.println("[KompetisiController] Gagal memuat data kompetisi dari API: " + error.getMessage());
-                    error.printStackTrace();
+                    LOGGER.log(Level.WARNING, "Gagal memuat data kompetisi dari API", error);
                     if (ErrorHandler.canUseSampleData(error)) {
                         sampleMode = true;
                         applySnapshot(sampleSnapshot());
@@ -228,13 +225,8 @@ public final class KompetisiController {
         if (klasemenSearchWorker != null && !klasemenSearchWorker.isDone()) {
             klasemenSearchWorker.cancel(true);
         }
-        String encoded = URLEncoder.encode(keyword, StandardCharsets.UTF_8);
         klasemenSearchWorker = ApiWorker.run(
-                () -> {
-                    List<Klasemen> result = ApiClient.getInstance().get(
-                            KLASEMEN_ENDPOINT + "?search=" + encoded, KLASEMEN_LIST_TYPE);
-                    return result != null ? result : new ArrayList<>();
-                },
+                () -> klasemenService.search(keyword),
                 serverRows -> {
                     if (!serverRows.isEmpty() && serverRows.size() >= allKlasemenCache.size()) {
                         allKlasemenCache.clear();
@@ -243,8 +235,7 @@ public final class KompetisiController {
                     applyKlasemenFilterOn(serverRows);
                 },
                 error -> {
-                    System.err.println("[KompetisiController] Pencarian klasemen ke API gagal: " + error.getMessage());
-                    error.printStackTrace();
+                    LOGGER.log(Level.WARNING, "Pencarian klasemen ke API gagal", error);
                     if (!ErrorHandler.canUseSampleData(error)) {
                         view.setStatus(ErrorHandler.describe(error), UiTheme.DANGER);
                     }
@@ -285,8 +276,7 @@ public final class KompetisiController {
             boolean keywordMatch = keyword.isEmpty() || matchesKlasemenKeyword(k, keyword);
 
             if (turnamenMatch && keywordMatch) {
-                int top = k.getTopLolosPlayoff() > 0 ? k.getTopLolosPlayoff() : 4;
-                String keterangan = faseRank <= top
+                String keterangan = k.isLolosPlayoffs(faseRank)
                         ? KompetisiPanel.STATUS_LOLOS_PLAYOFFS
                         : KompetisiPanel.STATUS_ZONA_ELIMINASI;
                 displayRows.add(new KompetisiPanel.KlasemenRow(
@@ -629,13 +619,13 @@ public final class KompetisiController {
     }
 
     private static String resolveWinnerName(Pertandingan m) {
-        if (m == null || !Pertandingan.STATUS_SELESAI.equalsIgnoreCase(m.getStatusMatch())) {
+        if (m == null || !m.isSelesai()) {
             return null;
         }
-        if (m.getSkorA() > m.getSkorB() && !isBlankOrPlaceholder(m.getNamaTimA())) {
+        if (m.isTimAMenang() && !isBlankOrPlaceholder(m.getNamaTimA())) {
             return m.getNamaTimA();
         }
-        if (m.getSkorB() > m.getSkorA() && !isBlankOrPlaceholder(m.getNamaTimB())) {
+        if (m.isTimBMenang() && !isBlankOrPlaceholder(m.getNamaTimB())) {
             return m.getNamaTimB();
         }
         if (!isBlankOrPlaceholder(m.getNamaPemenang())) {
@@ -645,13 +635,13 @@ public final class KompetisiController {
     }
 
     private static String resolveLoserName(Pertandingan m) {
-        if (m == null || !Pertandingan.STATUS_SELESAI.equalsIgnoreCase(m.getStatusMatch())) {
+        if (m == null || !m.isSelesai()) {
             return null;
         }
-        if (m.getSkorA() > m.getSkorB() && !isBlankOrPlaceholder(m.getNamaTimB())) {
+        if (m.isTimAMenang() && !isBlankOrPlaceholder(m.getNamaTimB())) {
             return m.getNamaTimB();
         }
-        if (m.getSkorB() > m.getSkorA() && !isBlankOrPlaceholder(m.getNamaTimA())) {
+        if (m.isTimBMenang() && !isBlankOrPlaceholder(m.getNamaTimA())) {
             return m.getNamaTimA();
         }
         return null;
@@ -726,6 +716,7 @@ public final class KompetisiController {
         try {
             validateScoreInput(entry, input);
         } catch (ValidationException e) {
+            view.setStatus(e.getMessage(), UiTheme.WARNING);
             view.showWarningDialog("Validasi Skor", e.getMessage());
             return;
         }
@@ -747,9 +738,7 @@ public final class KompetisiController {
                     reload();
                 },
                 error -> {
-                    System.err.println("[KompetisiController] Gagal update skor pertandingan #"
-                            + entry.getId() + ": " + error.getMessage());
-                    error.printStackTrace();
+                    LOGGER.log(Level.WARNING, "Gagal update skor pertandingan #" + entry.getId(), error);
                     boolean offlineOk = sampleMode
                             ? ErrorHandler.canUseSampleData(error)
                             : ErrorHandler.isServiceUnavailable(error);
@@ -769,7 +758,7 @@ public final class KompetisiController {
         if (input.skorA() < 0 || input.skorB() < 0) {
             throw new ValidationException("Skor pertandingan tidak boleh bernilai negatif.");
         }
-        String status = input.statusMatch() != null ? input.statusMatch().trim().toUpperCase() : "";
+        String status = input.statusMatch() != null ? input.statusMatch().trim().toUpperCase(Locale.ROOT) : "";
         if (!VALID_STATUS.contains(status)) {
             throw new ValidationException("Status match harus TERJADWAL, LIVE, atau SELESAI.");
         }

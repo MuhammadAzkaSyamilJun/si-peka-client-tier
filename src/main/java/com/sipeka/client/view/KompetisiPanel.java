@@ -166,7 +166,7 @@ public class KompetisiPanel extends JPanel {
         JPanel toolbar = new JPanel(new MigLayout("fillx, insets 0", "[grow][][][]", "[]"));
         toolbar.setOpaque(false);
 
-        boolean isPeserta = Session.getRole() != null && Session.getRole().toLowerCase().contains("peserta");
+        boolean isPeserta = Session.getRole() != null && Session.getRole().toLowerCase(Locale.ROOT).contains("peserta");
         btnUpdateSkor.setVisible(!isPeserta);
 
         toolbar.add(UiFactory.createLabel("Jadwal & Skor Pertandingan", "h4", UiTheme.TEXT_DARK), "growx");
@@ -273,12 +273,14 @@ public class KompetisiPanel extends JPanel {
         Object previous = cbFilterTurnamen.getSelectedItem();
         cbFilterTurnamen.removeAllItems();
         cbFilterTurnamen.addItem(ALL_TOURNAMENTS);
-        for (String name : tournamentNames) {
-            if (name != null && !name.isBlank()) {
-                cbFilterTurnamen.addItem(name);
+        if (tournamentNames != null) {
+            for (String name : tournamentNames) {
+                if (name != null && !name.isBlank()) {
+                    cbFilterTurnamen.addItem(name);
+                }
             }
         }
-        if (previous != null && tournamentNames.contains(previous.toString())) {
+        if (previous != null && tournamentNames != null && tournamentNames.contains(previous.toString())) {
             cbFilterTurnamen.setSelectedItem(previous);
         } else {
             cbFilterTurnamen.setSelectedIndex(0);
@@ -294,6 +296,9 @@ public class KompetisiPanel extends JPanel {
 
     public void setFaseList(List<FaseKompetisi> faseList) {
         faseModel.setRowCount(0);
+        if (faseList == null) {
+            return;
+        }
         for (FaseKompetisi f : faseList) {
             faseModel.addRow(new Object[]{
                 f.getId(),
@@ -308,10 +313,12 @@ public class KompetisiPanel extends JPanel {
 
     public void setPertandinganList(List<Pertandingan> matches) {
         displayedMatches.clear();
-        displayedMatches.addAll(matches);
+        if (matches != null) {
+            displayedMatches.addAll(matches);
+        }
         hoveredMatchRow = -1;
         matchModel.setRowCount(0);
-        for (Pertandingan m : matches) {
+        for (Pertandingan m : displayedMatches) {
             String status = safe(m.getStatusMatch()).toUpperCase(Locale.ROOT);
             int bo = m.getBestOf() > 0 ? m.getBestOf() : 3;
             String skorText = Pertandingan.STATUS_TERJADWAL.equals(status)
@@ -331,19 +338,23 @@ public class KompetisiPanel extends JPanel {
 
     public void setKlasemenRows(List<KlasemenRow> rows) {
         klasemenModel.setRowCount(0);
-        for (KlasemenRow row : rows) {
-            int net = row.netGameWin();
-            klasemenModel.addRow(new Object[]{
-                row.rank() + ".",
-                safe(row.teamName()),
-                row.matchPoint(),
-                row.menang() + "-" + row.kalah(),
-                (net > 0 ? "+" : "") + net,
-                row.gameWin() + "-" + row.gameLose(),
-                row.keterangan()
-            });
+        int rowCount = 0;
+        if (rows != null) {
+            rowCount = rows.size();
+            for (KlasemenRow row : rows) {
+                int net = row.netGameWin();
+                klasemenModel.addRow(new Object[]{
+                    row.rank() + ".",
+                    safe(row.teamName()),
+                    row.matchPoint(),
+                    row.menang() + "-" + row.kalah(),
+                    (net > 0 ? "+" : "") + net,
+                    row.gameWin() + "-" + row.gameLose(),
+                    row.keterangan()
+                });
+            }
         }
-        int bodyHeight = Math.max(1, rows.size()) * tblKlasemen.getRowHeight();
+        int bodyHeight = Math.max(1, rowCount) * tblKlasemen.getRowHeight();
         tblKlasemen.setPreferredSize(new Dimension(tblKlasemen.getPreferredSize().width, bodyHeight));
         if (klasemenTableBox != null) {
             klasemenTableBox.revalidate();
@@ -618,10 +629,9 @@ public class KompetisiPanel extends JPanel {
             int modelRow = table.convertRowIndexToModel(row);
             Pertandingan match = (modelRow >= 0 && modelRow < displayedMatches.size())
                     ? displayedMatches.get(modelRow) : null;
-            boolean finished = match != null && Pertandingan.STATUS_SELESAI.equalsIgnoreCase(match.getStatusMatch());
-            boolean live = match != null && Pertandingan.STATUS_LIVE.equalsIgnoreCase(match.getStatusMatch());
-            boolean winA = finished && match.getSkorA() > match.getSkorB();
-            boolean winB = finished && match.getSkorB() > match.getSkorA();
+            boolean live = match != null && match.isLive();
+            boolean winA = match != null && match.isTimAMenang();
+            boolean winB = match != null && match.isTimBMenang();
 
             Font base = table.getFont();
             if (isSelected) {
