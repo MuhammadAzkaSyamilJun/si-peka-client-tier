@@ -276,8 +276,12 @@ public class PengaturanPanel extends JPanel {
     public void setGameOptions(List<CabangGame> games) {
         CabangGame previous = getSelectedGame();
         cmbGame.removeAllItems();
-        for (CabangGame game : games) {
-            cmbGame.addItem(game);
+        if (games != null) {
+            for (CabangGame game : games) {
+                if (game != null) {
+                    cmbGame.addItem(game);
+                }
+            }
         }
         if (previous != null) {
             UiFactory.selectById(cmbGame, previous.getId());
@@ -290,8 +294,10 @@ public class PengaturanPanel extends JPanel {
 
     public void setPengaturanList(List<PengaturanTurnamen> list) {
         tableModel.setRowCount(0);
-        for (PengaturanTurnamen p : list) {
-            tableModel.addRow(toRow(p));
+        if (list != null) {
+            for (PengaturanTurnamen p : list) {
+                tableModel.addRow(toRow(p));
+            }
         }
         if (tableModel.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);

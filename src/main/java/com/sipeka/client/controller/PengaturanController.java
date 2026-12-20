@@ -1,6 +1,5 @@
 package com.sipeka.client.controller;
 
-import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.model.CabangGame;
 import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.service.CrudService;
@@ -14,6 +13,8 @@ import com.sipeka.client.worker.ApiWorker;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Controller MVC untuk Modul 4 — Pengaturan Turnamen &amp; WebSocket (/api/pengaturan):
@@ -21,6 +22,7 @@ import java.util.Objects;
  * mode tambah baru / ubah / hapus, validasi input, dan eksekusi via {@link ApiWorker}.
  */
 public final class PengaturanController {
+    private static final Logger LOGGER = Logger.getLogger(PengaturanController.class.getName());
     private static final String ENDPOINT = "/pengaturan";
     private static final String CABANG_ENDPOINT = "/cabang-game";
 
@@ -84,14 +86,13 @@ public final class PengaturanController {
                     applyRows(rows);
                     String statusText = successMessage != null
                             ? "● " + successMessage
-                            : "● Terhubung ke server (" + ApiClient.getInstance().getBaseUrl() + ENDPOINT + ")";
+                            : "● Terhubung ke server (" + service.getEndpoint() + ")";
                     view.setStatus(statusText, UiTheme.SUCCESS);
                     view.setRefreshEnabled(true);
                 },
                 error -> {
                     view.setRefreshEnabled(true);
-                    System.err.println("[PengaturanController] Gagal memuat pengaturan dari API: " + error.getMessage());
-                    error.printStackTrace();
+                    LOGGER.log(Level.WARNING, "Gagal memuat pengaturan dari API", error);
                     if (ErrorHandler.canUseSampleData(error)) {
                         sampleMode = true;
                         applyRows(sampleEntries());
@@ -110,8 +111,7 @@ public final class PengaturanController {
                     syncSelectedGameInForm();
                 },
                 error -> {
-                    System.err.println("[PengaturanController] Gagal memuat cabang game dari API: " + error.getMessage());
-                    error.printStackTrace();
+                    LOGGER.log(Level.WARNING, "Gagal memuat cabang game dari API", error);
                     if (ErrorHandler.canUseSampleData(error)) {
                         view.setGameOptions(SampleData.cabangGames());
                         syncSelectedGameInForm();
@@ -136,6 +136,7 @@ public final class PengaturanController {
         try {
             payload = validateAndBuildModel(existing);
         } catch (ValidationException e) {
+            view.setStatus(e.getMessage(), UiTheme.WARNING);
             view.showWarningDialog("Validasi", e.getMessage());
             return;
         }
@@ -230,8 +231,7 @@ public final class PengaturanController {
 
     private void handleMutationFailure(Exception error, String dialogTitle, String logPrefix, Runnable offlineFallback) {
         view.setSimpanEnabled(true);
-        System.err.println("[PengaturanController] " + logPrefix + ": " + error.getMessage());
-        error.printStackTrace();
+        LOGGER.log(Level.WARNING, logPrefix, error);
         boolean offlineOk = sampleMode
                 ? ErrorHandler.canUseSampleData(error)
                 : ErrorHandler.isServiceUnavailable(error);
@@ -264,17 +264,36 @@ public final class PengaturanController {
             throw new ValidationException("WS Port harus berada di antara 1024 dan 65535.");
         }
 
+        int poinMenang = view.getPoinMenangInput();
+        int poinSeri = view.getPoinSeriInput();
+        int poinKalah = view.getPoinKalahInput();
+        if (poinMenang < 0 || poinSeri < 0 || poinKalah < 0) {
+            throw new ValidationException("Poin pertandingan tidak boleh bernilai negatif.");
+        }
+        if (poinMenang < poinSeri || poinSeri < poinKalah) {
+            throw new ValidationException("Aturan poin harus memenuhi Poin Menang >= Poin Seri >= Poin Kalah.");
+        }
+        int boLiga = view.getBoLigaInput();
+        int boPlayoff = view.getBoPlayoffInput();
+        if (boLiga <= 0 || boPlayoff <= 0) {
+            throw new ValidationException("Format Best-Of (BO) harus lebih besar dari 0.");
+        }
+        int topLolos = view.getTopPlayoffInput();
+        if (topLolos < 2) {
+            throw new ValidationException("Jumlah tim lolos playoff minimal 2.");
+        }
+
         PengaturanTurnamen model = existing != null ? new PengaturanTurnamen(existing) : new PengaturanTurnamen();
         model.setIdGame(game.getId());
         model.setNamaGame(game.getNamaGame());
         model.setSingkatanGame(game.getSingkatan());
         model.setNamaTurnamen(nama);
-        model.setPoinMenang(view.getPoinMenangInput());
-        model.setPoinSeri(view.getPoinSeriInput());
-        model.setPoinKalah(view.getPoinKalahInput());
-        model.setBoLiga(view.getBoLigaInput());
-        model.setBoPlayoff(view.getBoPlayoffInput());
-        model.setTopLolosPlayoff(view.getTopPlayoffInput());
+        model.setPoinMenang(poinMenang);
+        model.setPoinSeri(poinSeri);
+        model.setPoinKalah(poinKalah);
+        model.setBoLiga(boLiga);
+        model.setBoPlayoff(boPlayoff);
+        model.setTopLolosPlayoff(topLolos);
         model.setWsHost(host);
         model.setWsPort(wsPort);
         return model;
