@@ -50,15 +50,11 @@ public final class PengaturanController {
     }
 
     private void setupEventHandlers() {
-        view.getBtnRefresh().addActionListener(e -> reloadAll());
-        view.getBtnSimpan().addActionListener(e -> handleSave());
-        view.getBtnReset().addActionListener(e -> enterCreateMode());
-        view.getBtnHapus().addActionListener(e -> handleDelete());
-        view.getTable().getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                populateFormFromSelectedRow();
-            }
-        });
+        view.onRefresh(this::reloadAll);
+        view.onSave(this::handleSave);
+        view.onReset(this::enterCreateMode);
+        view.onDelete(this::handleDelete);
+        view.onRowSelected(this::populateFormFromSelectedRow);
     }
 
     private void loadInitialData() {
@@ -246,17 +242,17 @@ public final class PengaturanController {
     private PengaturanTurnamen validateAndBuildModel(PengaturanTurnamen existing) throws ValidationException {
         CabangGame game = view.getSelectedGame();
         if (game == null) {
-            view.getCmbGame().requestFocusInWindow();
+            view.focusGameSelector();
             throw new ValidationException("Cabang Game wajib dipilih.");
         }
         String nama = view.getNamaTurnamenInput() == null ? "" : view.getNamaTurnamenInput().trim();
         if (nama.isEmpty()) {
-            view.getTxtNamaTurnamen().requestFocusInWindow();
+            view.focusNamaTurnamen();
             throw new ValidationException("Nama turnamen wajib diisi.");
         }
         String host = view.getWsHostInput() == null ? "" : view.getWsHostInput().trim();
         if (host.isEmpty()) {
-            view.getTxtWsHost().requestFocusInWindow();
+            view.focusWsHost();
             throw new ValidationException("WS Host wajib diisi.");
         }
         int wsPort = view.getWsPortInput();

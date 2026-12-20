@@ -36,6 +36,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Rectangle;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Modul 4 — View Pengaturan Turnamen &amp; WebSocket (MVC):
@@ -382,30 +383,47 @@ public class PengaturanPanel extends JPanel {
         JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
     }
 
-    // ===== Getter komponen & input form untuk Controller =====
+    // ===== Registrasi aksi, fokus, & getter nilai input untuk Controller =====
 
-    public JButton getBtnRefresh() {
-        return btnRefresh;
+    public void onRefresh(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnRefresh.addActionListener(e -> action.run());
     }
 
-    public JButton getBtnSimpan() {
-        return btnSimpan;
+    public void onSave(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnSimpan.addActionListener(e -> action.run());
     }
 
-    public JButton getBtnReset() {
-        return btnReset;
+    public void onReset(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnReset.addActionListener(e -> action.run());
     }
 
-    public JButton getBtnHapus() {
-        return btnHapus;
+    public void onDelete(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnHapus.addActionListener(e -> action.run());
     }
 
-    public JTable getTable() {
-        return table;
+    public void onRowSelected(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                action.run();
+            }
+        });
     }
 
-    public JComboBox<CabangGame> getCmbGame() {
-        return cmbGame;
+    public void focusGameSelector() {
+        cmbGame.requestFocusInWindow();
+    }
+
+    public void focusNamaTurnamen() {
+        txtNamaTurnamen.requestFocusInWindow();
+    }
+
+    public void focusWsHost() {
+        txtWsHost.requestFocusInWindow();
     }
 
     public CabangGame getSelectedGame() {
@@ -413,16 +431,8 @@ public class PengaturanPanel extends JPanel {
         return idx >= 0 ? cmbGame.getItemAt(idx) : null;
     }
 
-    public JTextField getTxtNamaTurnamen() {
-        return txtNamaTurnamen;
-    }
-
     public String getNamaTurnamenInput() {
         return txtNamaTurnamen.getText();
-    }
-
-    public JTextField getTxtWsHost() {
-        return txtWsHost;
     }
 
     public String getWsHostInput() {
