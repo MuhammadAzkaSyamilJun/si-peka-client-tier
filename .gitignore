@@ -1,6 +1,8 @@
 target/
+bin/
 .idea/
 *.iml
 .vscode/
+*.class
 config.properties
 .env
