@@ -7,15 +7,13 @@ import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.model.Pertandingan;
 import com.sipeka.client.service.CrudService;
 import com.sipeka.client.util.ErrorHandler;
+import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.util.ValidationException;
 import com.sipeka.client.view.KompetisiPanel;
 import com.sipeka.client.view.component.PlayoffsBracketPanel;
-import com.sipeka.client.view.component.SimpleDocumentListener;
 import com.sipeka.client.worker.ApiWorker;
 
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,6 +43,11 @@ public final class KompetisiController {
             Pertandingan.STATUS_LIVE,
             Pertandingan.STATUS_SELESAI
     );
+    private static final BracketSlotSpec SPEC_UB_SF1 = new BracketSlotSpec("UB SF 1", "UB-SF1", "SF1", "UPPER BRACKET SF 1");
+    private static final BracketSlotSpec SPEC_UB_SF2 = new BracketSlotSpec("UB SF 2", "UB-SF2", "SF2", "UPPER BRACKET SF 2");
+    private static final BracketSlotSpec SPEC_UB_FIN = new BracketSlotSpec("UB FINAL", "UB-FIN", "UBF", "UPPER BRACKET FINAL");
+    private static final BracketSlotSpec SPEC_LB_R1 = new BracketSlotSpec("LB R1", "LB-R1", "LBR1", "LOWER BRACKET R1");
+    private static final BracketSlotSpec SPEC_LB_FIN = new BracketSlotSpec("LB FINAL", "LB-FIN", "LBF", "LOWER BRACKET FINAL");
 
     private final KompetisiPanel view;
     private final CrudService<FaseKompetisi> faseService;
@@ -93,21 +96,19 @@ public final class KompetisiController {
     }
 
     private void setupEventHandlers() {
-        view.getBtnRefresh().addActionListener(e -> reload());
-        view.getCbFilterStatus().addActionListener(e -> applyMatchFilter());
-        view.getBtnUpdateSkor().addActionListener(e -> handleUpdateScore());
-        view.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentShown(ComponentEvent e) {
-                reload();
-            }
-        });
+        boolean isPeserta = Session.getRole() != null
+                && Session.getRole().toLowerCase(Locale.ROOT).contains("peserta");
+        view.setUpdateSkorVisible(!isPeserta);
 
-        view.getTxtCariKlasemen().getDocument().addDocumentListener((SimpleDocumentListener) e -> applyKlasemenFilter());
-        view.getTxtCariKlasemen().addActionListener(e -> triggerKlasemenSearch());
-        view.getBtnCariKlasemen().addActionListener(e -> triggerKlasemenSearch());
-        view.getBtnResetKlasemen().addActionListener(e -> resetKlasemenSearch());
-        view.getCbFilterTurnamen().addActionListener(e -> {
+        view.onRefresh(this::reload);
+        view.onStatusFilterChanged(this::applyMatchFilter);
+        view.onUpdateSkor(this::handleUpdateScore);
+        view.onPanelShown(this::reload);
+
+        view.onKlasemenKeywordChanged(this::applyKlasemenFilter);
+        view.onKlasemenSearch(this::triggerKlasemenSearch);
+        view.onKlasemenReset(this::resetKlasemenSearch);
+        view.onTurnamenFilterChanged(() -> {
             if (!updatingTurnamenOptions) {
                 applyKlasemenFilter();
             }
@@ -414,8 +415,8 @@ public final class KompetisiController {
             return;
         }
 
-        Pertandingan ubSf1 = findBracketMatch(playoffMatches, null, "UB-SF1", "SF1", "UPPER BRACKET SF 1");
-        Pertandingan ubSf2 = findBracketMatch(playoffMatches, ubSf1, "UB-SF2", "SF2", "UPPER BRACKET SF 2");
+        Pertandingan ubSf1 = findBracketMatch(playoffMatches, null, SPEC_UB_SF1);
+        Pertandingan ubSf2 = findBracketMatch(playoffMatches, ubSf1, SPEC_UB_SF2);
         if (ubSf1 == null || ubSf2 == null) {
             Pertandingan exclude = ubSf1 != null ? ubSf1 : ubSf2;
             List<Pertandingan> ubSfs = playoffMatches.stream()
@@ -432,9 +433,9 @@ public final class KompetisiController {
                 ubSf2 = ubSfs.get(idx);
             }
         }
-        Pertandingan ubFin = findBracketMatch(playoffMatches, null, "UB-FIN", "UBF", "UPPER BRACKET FINAL");
-        Pertandingan lbR1 = findBracketMatch(playoffMatches, null, "LB-R1", "LBR1", "LOWER BRACKET R1");
-        Pertandingan lbFin = findBracketMatch(playoffMatches, null, "LB-FIN", "LBF", "LOWER BRACKET FINAL");
+        Pertandingan ubFin = findBracketMatch(playoffMatches, null, SPEC_UB_FIN);
+        Pertandingan lbR1 = findBracketMatch(playoffMatches, null, SPEC_LB_R1);
+        Pertandingan lbFin = findBracketMatch(playoffMatches, null, SPEC_LB_FIN);
 
         if (ubSf1 == null && ubSf2 == null && ubFin == null && lbR1 == null && !playoffMatches.isEmpty()) {
             ubSf1 = playoffMatches.get(0);
@@ -451,17 +452,17 @@ public final class KompetisiController {
         String sf1Loser = resolveLoserName(ubSf1);
         String sf2Loser = resolveLoserName(ubSf2);
 
-        PlayoffsBracketPanel.MatchSlot slotUbSf1 = buildSlot(ubSf1, "UB SF 1", "TBD A", "TBD B", bestOf);
-        PlayoffsBracketPanel.MatchSlot slotUbSf2 = buildSlot(ubSf2, "UB SF 2", "TBD C", "TBD D", bestOf);
+        PlayoffsBracketPanel.MatchSlot slotUbSf1 = buildSlot(ubSf1, SPEC_UB_SF1.defaultLabel(), "TBD A", "TBD B", bestOf);
+        PlayoffsBracketPanel.MatchSlot slotUbSf2 = buildSlot(ubSf2, SPEC_UB_SF2.defaultLabel(), "TBD C", "TBD D", bestOf);
         PlayoffsBracketPanel.MatchSlot slotUbFin = buildSlot(
                 ubFin,
-                "UB FINAL",
+                SPEC_UB_FIN.defaultLabel(),
                 sf1Winner != null ? sf1Winner : "WINNER UB SF 1",
                 sf2Winner != null ? sf2Winner : "WINNER UB SF 2",
                 bestOf);
         PlayoffsBracketPanel.MatchSlot slotLbR1 = buildSlot(
                 lbR1,
-                "LB R1",
+                SPEC_LB_R1.defaultLabel(),
                 sf1Loser != null ? sf1Loser : "LOSER UB SF 1",
                 sf2Loser != null ? sf2Loser : "LOSER UB SF 2",
                 bestOf);
@@ -470,7 +471,7 @@ public final class KompetisiController {
         String lbR1Winner = resolveWinnerName(lbR1);
         PlayoffsBracketPanel.MatchSlot slotLbFin = buildSlot(
                 lbFin,
-                "LB FINAL",
+                SPEC_LB_FIN.defaultLabel(),
                 ubFinLoser != null ? ubFinLoser : "LOSER UB FINAL",
                 lbR1Winner != null ? lbR1Winner : "WINNER LB R1",
                 bestOf);
@@ -576,11 +577,11 @@ public final class KompetisiController {
     }
 
     private static Pertandingan findBracketMatch(List<Pertandingan> matches, Pertandingan exclude,
-                                                 String primaryKode, String altKode, String babakToken) {
+                                                 BracketSlotSpec spec) {
         for (Pertandingan m : matches) {
-            if (m != exclude && (containsIgnoreCase(m.getKodeMatch(), primaryKode)
-                    || containsIgnoreCase(m.getKodeMatch(), altKode)
-                    || containsIgnoreCase(m.getBabak(), babakToken))) {
+            if (m != exclude && (containsIgnoreCase(m.getKodeMatch(), spec.primaryKode())
+                    || containsIgnoreCase(m.getKodeMatch(), spec.altKode())
+                    || containsIgnoreCase(m.getBabak(), spec.babakToken()))) {
                 return m;
             }
         }
@@ -841,6 +842,13 @@ public final class KompetisiController {
 
     public KompetisiPanel getView() {
         return view;
+    }
+
+    private record BracketSlotSpec(
+            String defaultLabel,
+            String primaryKode,
+            String altKode,
+            String babakToken) {
     }
 
     private record KompetisiSnapshot(

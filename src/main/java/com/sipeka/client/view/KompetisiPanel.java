@@ -10,6 +10,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -18,6 +20,8 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import javax.swing.BorderFactory;
@@ -45,10 +49,10 @@ import javax.swing.table.TableColumnModel;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.FaseKompetisi;
 import com.sipeka.client.model.Pertandingan;
-import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.PlayoffsBracketPanel;
 import com.sipeka.client.view.component.ReadOnlyTableModel;
+import com.sipeka.client.view.component.SimpleDocumentListener;
 import com.sipeka.client.view.component.StatusCellRenderer;
 import com.sipeka.client.view.component.UiFactory;
 
@@ -91,6 +95,12 @@ public class KompetisiPanel extends JPanel {
     private static final Color BADGE_LIVE_FG = new Color(0xB91C1C);
     private static final Color BADGE_SCHEDULE_BG = new Color(0xDBEAFE);
     private static final Color BADGE_SCHEDULE_FG = new Color(0x1D4ED8);
+    private static final BadgePalette DEFAULT_BADGE_PALETTE = new BadgePalette(BADGE_SCHEDULE_BG, BADGE_SCHEDULE_FG);
+    private static final Map<String, BadgePalette> STATUS_BADGE_PALETTES = Map.of(
+            Pertandingan.STATUS_SELESAI, new BadgePalette(BADGE_SELESAI_BG, BADGE_SELESAI_FG),
+            Pertandingan.STATUS_LIVE, new BadgePalette(BADGE_LIVE_BG, BADGE_LIVE_FG),
+            Pertandingan.STATUS_TERJADWAL, DEFAULT_BADGE_PALETTE
+    );
 
     private final JLabel lblStatus = UiFactory.createMuted("Memuat data kompetisi...");
     private final JButton btnRefresh = UiFactory.createPrimaryButton("Muat Ulang Data");
@@ -166,15 +176,10 @@ public class KompetisiPanel extends JPanel {
         JPanel toolbar = new JPanel(new MigLayout("fillx, insets 0", "[grow][][][]", "[]"));
         toolbar.setOpaque(false);
 
-        boolean isPeserta = Session.getRole() != null && Session.getRole().toLowerCase(Locale.ROOT).contains("peserta");
-        btnUpdateSkor.setVisible(!isPeserta);
-
         toolbar.add(UiFactory.createLabel("Jadwal & Skor Pertandingan", "h4", UiTheme.TEXT_DARK), "growx");
         toolbar.add(UiFactory.createMuted("Filter Status:"));
         toolbar.add(cbFilterStatus);
-        if (!isPeserta) {
-            toolbar.add(btnUpdateSkor);
-        }
+        toolbar.add(btnUpdateSkor, "hidemode 3");
 
         JScrollPane matchScroll = new JScrollPane(tblMatch);
         matchScroll.setBorder(BorderFactory.createLineBorder(KLASEMEN_BORDER));
@@ -263,6 +268,10 @@ public class KompetisiPanel extends JPanel {
 
     public void setRefreshEnabled(boolean enabled) {
         btnRefresh.setEnabled(enabled);
+    }
+
+    public void setUpdateSkorVisible(boolean visible) {
+        btnUpdateSkor.setVisible(visible);
     }
 
     public void setKlasemenSubtitle(String subtitle) {
@@ -424,46 +433,64 @@ public class KompetisiPanel extends JPanel {
         JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
     }
 
-    // ===== Getter komponen untuk Controller =====
-    public JButton getBtnRefresh() {
-        return btnRefresh;
+    // ===== Registrasi event & getter nilai filter untuk Controller =====
+    public void onRefresh(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnRefresh.addActionListener(e -> action.run());
     }
 
-    public JButton getBtnUpdateSkor() {
-        return btnUpdateSkor;
+    public void onUpdateSkor(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnUpdateSkor.addActionListener(e -> action.run());
     }
 
-    public JComboBox<String> getCbFilterStatus() {
-        return cbFilterStatus;
+    public void onStatusFilterChanged(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        cbFilterStatus.addActionListener(e -> action.run());
+    }
+
+    public void onPanelShown(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                action.run();
+            }
+        });
+    }
+
+    public void onKlasemenKeywordChanged(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        txtCariKlasemen.getDocument().addDocumentListener((SimpleDocumentListener) e -> action.run());
+    }
+
+    public void onKlasemenSearch(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        txtCariKlasemen.addActionListener(e -> action.run());
+        btnCariKlasemen.addActionListener(e -> action.run());
+    }
+
+    public void onKlasemenReset(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        btnResetKlasemen.addActionListener(e -> action.run());
+    }
+
+    public void onTurnamenFilterChanged(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        cbFilterTurnamen.addActionListener(e -> action.run());
     }
 
     public String getSelectedStatusFilter() {
         return (String) cbFilterStatus.getSelectedItem();
     }
 
-    public JTextField getTxtCariKlasemen() {
-        return txtCariKlasemen;
-    }
-
     public String getKlasemenSearchKeyword() {
         return txtCariKlasemen.getText() == null ? "" : txtCariKlasemen.getText().trim();
-    }
-
-    public JComboBox<String> getCbFilterTurnamen() {
-        return cbFilterTurnamen;
     }
 
     public String getSelectedTurnamenFilter() {
         Object selected = cbFilterTurnamen.getSelectedItem();
         return selected != null ? selected.toString() : ALL_TOURNAMENTS;
-    }
-
-    public JButton getBtnCariKlasemen() {
-        return btnCariKlasemen;
-    }
-
-    public JButton getBtnResetKlasemen() {
-        return btnResetKlasemen;
     }
 
     // ===== Helper UI & Custom Renderer MPL ID Style =====
@@ -705,22 +732,9 @@ public class KompetisiPanel extends JPanel {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-                Color pillBg;
-                Color pillFg;
-                switch (statusText) {
-                    case Pertandingan.STATUS_SELESAI -> {
-                        pillBg = BADGE_SELESAI_BG;
-                        pillFg = BADGE_SELESAI_FG;
-                    }
-                    case Pertandingan.STATUS_LIVE -> {
-                        pillBg = BADGE_LIVE_BG;
-                        pillFg = BADGE_LIVE_FG;
-                    }
-                    default -> {
-                        pillBg = BADGE_SCHEDULE_BG;
-                        pillFg = BADGE_SCHEDULE_FG;
-                    }
-                }
+                BadgePalette palette = STATUS_BADGE_PALETTES.getOrDefault(statusText, DEFAULT_BADGE_PALETTE);
+                Color pillBg = palette.background();
+                Color pillFg = palette.foreground();
 
                 Font badgeFont = getFont().deriveFont(Font.BOLD, 10.5f);
                 Font boFont = getFont().deriveFont(Font.BOLD, 10.5f);
@@ -895,6 +909,10 @@ public class KompetisiPanel extends JPanel {
 
     private static String safe(String text) {
         return text != null && !text.isBlank() ? text : "-";
+    }
+
+    private record BadgePalette(Color background, Color foreground) {
+
     }
 
     public record ScoreUpdateInput(int skorA, int skorB, String statusMatch) {
