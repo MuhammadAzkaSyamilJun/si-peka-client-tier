@@ -2,6 +2,8 @@ package com.sipeka.client.model;
 
 import com.google.gson.annotations.SerializedName;
 
+import java.util.Objects;
+
 /**
  * Entitas tabel pengaturan_turnamen (konfigurasi poin, BO, playoff, dan WebSocket).
  */
@@ -67,6 +69,7 @@ public class PengaturanTurnamen implements Identifiable {
     }
 
     public PengaturanTurnamen(PengaturanTurnamen source) {
+        Objects.requireNonNull(source, "source");
         this.id = source.id;
         this.idGame = source.idGame;
         this.namaGame = source.namaGame;
@@ -186,5 +189,15 @@ public class PengaturanTurnamen implements Identifiable {
 
     public void setWsPort(int wsPort) {
         this.wsPort = wsPort;
+    }
+
+    @Override
+    public String toString() {
+        if (namaTurnamen != null && !namaTurnamen.isBlank()) {
+            return singkatanGame != null && !singkatanGame.isBlank()
+                    ? "[" + singkatanGame + "] " + namaTurnamen
+                    : namaTurnamen;
+        }
+        return "Pengaturan #" + id;
     }
 }

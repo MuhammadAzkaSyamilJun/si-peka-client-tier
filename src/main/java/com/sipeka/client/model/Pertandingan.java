@@ -2,6 +2,8 @@ package com.sipeka.client.model;
 
 import com.google.gson.annotations.SerializedName;
 
+import java.util.Objects;
+
 /**
  * Entitas tabel pertandingan (jadwal, skor, dan status pertandingan).
  */
@@ -102,6 +104,7 @@ public class Pertandingan implements Identifiable {
     }
 
     public Pertandingan(Pertandingan source) {
+        Objects.requireNonNull(source, "source");
         this.id = source.id;
         this.idFase = source.idFase;
         this.namaFase = source.namaFase;
@@ -302,5 +305,30 @@ public class Pertandingan implements Identifiable {
 
     public void setNamaPemenang(String namaPemenang) {
         this.namaPemenang = namaPemenang;
+    }
+
+    public boolean isSelesai() {
+        return STATUS_SELESAI.equalsIgnoreCase(statusMatch);
+    }
+
+    public boolean isLive() {
+        return STATUS_LIVE.equalsIgnoreCase(statusMatch);
+    }
+
+    public boolean isTimAMenang() {
+        return isSelesai() && skorA > skorB;
+    }
+
+    public boolean isTimBMenang() {
+        return isSelesai() && skorB > skorA;
+    }
+
+    @Override
+    public String toString() {
+        String timA = namaTimA != null && !namaTimA.isBlank() ? namaTimA : "TBD";
+        String timB = namaTimB != null && !namaTimB.isBlank() ? namaTimB : "TBD";
+        return kodeMatch != null && !kodeMatch.isBlank()
+                ? kodeMatch + ": " + timA + " vs " + timB
+                : timA + " vs " + timB;
     }
 }

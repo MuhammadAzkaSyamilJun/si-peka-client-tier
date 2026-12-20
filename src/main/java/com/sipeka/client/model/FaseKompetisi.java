@@ -121,4 +121,14 @@ public class FaseKompetisi implements Identifiable {
     public void setStatus(String status) {
         this.status = status;
     }
+
+    @Override
+    public String toString() {
+        if (namaFase != null && !namaFase.isBlank()) {
+            return namaTurnamen != null && !namaTurnamen.isBlank()
+                    ? namaTurnamen + " - " + namaFase
+                    : namaFase;
+        }
+        return "Fase #" + id;
+    }
 }

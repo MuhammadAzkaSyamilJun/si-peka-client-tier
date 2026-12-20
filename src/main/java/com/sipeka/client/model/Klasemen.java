@@ -247,4 +247,15 @@ public class Klasemen implements Identifiable {
     public void setPoinHitung(int poinHitung) {
         this.poinHitung = poinHitung;
     }
+
+    public boolean isLolosPlayoffs(int peringkat) {
+        int batasPlayoff = topLolosPlayoff > 0 ? topLolosPlayoff : 4;
+        return peringkat > 0 && peringkat <= batasPlayoff;
+    }
+
+    @Override
+    public String toString() {
+        String tim = namaTim != null && !namaTim.isBlank() ? namaTim : "Tim #" + idTim;
+        return tim + " (" + poin + " pts)";
+    }
 }
