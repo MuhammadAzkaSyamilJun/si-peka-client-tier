@@ -16,6 +16,7 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -170,6 +171,16 @@ public final class UserTab extends AbstractCrudTab<User> {
     @Override
     protected int[] statusColumns() {
         return new int[]{COL_STATUS};
+    }
+
+    @Override
+    protected void configureTableColumnWidths(JTable table) {
+        setColumnWidth(table, 0, 55, 65);
+        setColumnWidth(table, 1, 130, 160);
+        setColumnWidth(table, 2, 170, 220);
+        setColumnWidth(table, 3, 180, 230);
+        setColumnWidth(table, 4, 120, 150);
+        setColumnWidth(table, 5, 120, 140);
     }
 
     @Override

@@ -18,12 +18,9 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
-import java.awt.Color;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentListener;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -78,15 +75,6 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         btnExport.addActionListener(e -> exportMenu.show(btnExport, 0, btnExport.getHeight()));
         getButtonBar().addExtraComponent(btnExport);
         UserManagementPanel.applyDarkCrudTab(this, statusColumns());
-        for (ComponentListener listener : getComponentListeners()) {
-            removeComponentListener(listener);
-        }
-        addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                applyResponsiveLayout(getWidth());
-            }
-        });
     }
 
     @Override
@@ -138,7 +126,9 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         toolbar.add(txtCari, "spanx, growx");
     }
 
-    private void applyResponsiveLayout(int width) {
+    @Override
+    protected void updateResponsiveColumns() {
+        int width = getWidth();
         if (width <= 0 || formPanel == null) {
             return;
         }
@@ -201,6 +191,18 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     @Override
     protected int[] statusColumns() {
         return new int[]{COL_STATUS_BAYAR, COL_KELAYAKAN};
+    }
+
+    @Override
+    protected void configureTableColumnWidths(JTable table) {
+        setColumnWidth(table, 0, 55, 65);
+        setColumnWidth(table, 1, 85, 100);
+        setColumnWidth(table, 2, 170, 220);
+        setColumnWidth(table, 3, 75, 90);
+        setColumnWidth(table, 4, 140, 175);
+        setColumnWidth(table, 5, 125, 145);
+        setColumnWidth(table, 6, 125, 145);
+        setColumnWidth(table, 7, 135, 160);
     }
 
     @Override
@@ -276,21 +278,19 @@ public final class TimTab extends AbstractCrudTab<Tim> {
    public void showReadOnlyStatus(String statusBayar, boolean layak) {
         String safeStatus = statusBayar != null ? statusBayar : Tim.STATUS_BELUM_LUNAS;
         boolean lunas = Tim.STATUS_LUNAS.equalsIgnoreCase(safeStatus);
-        Color okFg = new Color(0x10B981);
-        Color okBg = new Color(0x064E3B);
-        Color okBorder = new Color(0x059669);
-        Color badFg = new Color(0xF87171);
-        Color badBg = new Color(0x450A0A);
-        Color badBorder = new Color(0x991B1B);
         if (lunas) {
-            lblStatusBayar.configure(safeStatus, okFg, okBg, okBorder);
+            lblStatusBayar.configure(safeStatus,
+                    UiTheme.DARK_STATUS_OK_FG, UiTheme.DARK_STATUS_OK_BG, UiTheme.DARK_STATUS_OK_BORDER);
         } else {
-            lblStatusBayar.configure(safeStatus, badFg, badBg, badBorder);
+            lblStatusBayar.configure(safeStatus,
+                    UiTheme.DARK_STATUS_BAD_FG, UiTheme.DARK_STATUS_BAD_BG, UiTheme.DARK_STATUS_BAD_BORDER);
         }
         if (layak) {
-            lblKelayakan.configure(kelayakanLabel(true), okFg, okBg, okBorder);
+            lblKelayakan.configure(kelayakanLabel(true),
+                    UiTheme.DARK_STATUS_OK_FG, UiTheme.DARK_STATUS_OK_BG, UiTheme.DARK_STATUS_OK_BORDER);
         } else {
-            lblKelayakan.configure(kelayakanLabel(false), badFg, badBg, badBorder);
+            lblKelayakan.configure(kelayakanLabel(false),
+                    UiTheme.DARK_STATUS_BAD_FG, UiTheme.DARK_STATUS_BAD_BG, UiTheme.DARK_STATUS_BAD_BORDER);
         }
     }
 

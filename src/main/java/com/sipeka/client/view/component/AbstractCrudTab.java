@@ -81,12 +81,14 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         toolbarPanel.setVisible(toolbarPanel.getComponentCount() > 0);
 
         table.setAutoCreateRowSorter(true);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         UiFactory.styleTable(table);
         StatusCellRenderer statusRenderer = new StatusCellRenderer();
         for (int column : statusColumns()) {
             table.getColumnModel().getColumn(column).setCellRenderer(statusRenderer);
         }
+        configureTableColumnWidths(table);
 
         lblStatus.setFont(UiTheme.FONT_SMALL);
         lblStatus.setForeground(UiTheme.TEXT_MUTED);
@@ -99,13 +101,17 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         JSeparator divider = new JSeparator();
         divider.setForeground(UiTheme.BORDER);
 
+        JScrollPane tableScroll = UiFactory.createTableScrollPane(table);
+        tableScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        tableScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+
         JPanel card = UiFactory.createCard(new MigLayout(CARD_LAYOUT, CARD_COLUMNS, CARD_ROWS));
         card.add(headerBox);
         card.add(formPanel);
         card.add(buttonBar);
         card.add(divider, "gapy 2 2");
         card.add(toolbarPanel);
-        card.add(UiFactory.createTableScrollPane(table), "hmin 280, grow, push");
+        card.add(tableScroll, "hmin 280, grow, push");
         card.add(lblStatus);
 
         ScrollableWrapper wrapper = new ScrollableWrapper(new MigLayout("fill, insets 0", "[grow,fill]", "[grow,fill]"));
@@ -197,7 +203,7 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         });
     }
 
-    private void updateResponsiveColumns() {
+    protected void updateResponsiveColumns() {
         if (formPanel == null || getWidth() <= 0) {
             return;
         }
@@ -332,6 +338,19 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
 
     protected int[] statusColumns() {
         return new int[0];
+    }
+
+    /** Hook agar subclass dapat mengatur minWidth & preferredWidth tiap kolom untuk scroll horizontal. */
+    protected void configureTableColumnWidths(JTable table) {
+        // Default: tidak ada penyesuaian khusus
+    }
+
+    protected static void setColumnWidth(JTable table, int columnIndex, int minWidth, int preferredWidth) {
+        if (columnIndex < 0 || columnIndex >= table.getColumnModel().getColumnCount()) {
+            return;
+        }
+        table.getColumnModel().getColumn(columnIndex).setMinWidth(minWidth);
+        table.getColumnModel().getColumn(columnIndex).setPreferredWidth(preferredWidth);
     }
 
     // ===== Getter komponen UI =====

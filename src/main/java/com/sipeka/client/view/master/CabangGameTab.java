@@ -330,6 +330,15 @@ public final class CabangGameTab extends AbstractCrudTab<CabangGame> {
     }
 
     @Override
+    protected void configureTableColumnWidths(JTable table) {
+        setColumnWidth(table, 0, 55, 65);
+        setColumnWidth(table, 1, 210, 280);
+        setColumnWidth(table, 2, 100, 120);
+        setColumnWidth(table, 3, 120, 140);
+        setColumnWidth(table, 4, 140, 170);
+    }
+
+    @Override
     protected Object[] toRow(CabangGame game) {
         return new Object[]{
                 game.getId(),

@@ -58,6 +58,14 @@ public final class UiTheme {
 
     public static final Color CYAN = new Color(0x06B6D4);
 
+    // ===== Palet Badge Status Dark Theme =====
+    public static final Color DARK_STATUS_OK_FG = new Color(0x10B981);
+    public static final Color DARK_STATUS_OK_BG = new Color(0x064E3B);
+    public static final Color DARK_STATUS_OK_BORDER = new Color(0x059669);
+    public static final Color DARK_STATUS_BAD_FG = new Color(0xF87171);
+    public static final Color DARK_STATUS_BAD_BG = new Color(0x450A0A);
+    public static final Color DARK_STATUS_BAD_BORDER = new Color(0x991B1B);
+
     // ===== Hierarki Tipografi =====
     public static final String FONT_FAMILY = resolveFontFamily();
     public static final Font FONT_PAGE_TITLE = new Font(FONT_FAMILY, Font.BOLD, 20);

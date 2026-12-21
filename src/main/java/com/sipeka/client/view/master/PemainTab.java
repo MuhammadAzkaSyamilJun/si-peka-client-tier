@@ -17,10 +17,8 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JTable;
 import javax.swing.JTextField;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentListener;
 import java.util.List;
 import java.util.Objects;
 
@@ -76,15 +74,6 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         btnExport.addActionListener(e -> exportMenu.show(btnExport, 0, btnExport.getHeight()));
         getButtonBar().addExtraComponent(btnExport);
         UserManagementPanel.applyDarkCrudTab(this, statusColumns());
-        for (ComponentListener listener : getComponentListeners()) {
-            removeComponentListener(listener);
-        }
-        addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                applyResponsiveLayout(getWidth());
-            }
-        });
     }
 
     @Override
@@ -127,7 +116,9 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         toolbar.add(txtCari);
     }
 
-    private void applyResponsiveLayout(int width) {
+    @Override
+    protected void updateResponsiveColumns() {
+        int width = getWidth();
         if (width <= 0 || formPanel == null) {
             return;
         }
@@ -198,6 +189,16 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     @Override
     protected int[] statusColumns() {
         return new int[]{COL_STATUS};
+    }
+
+    @Override
+    protected void configureTableColumnWidths(JTable table) {
+        setColumnWidth(table, 0, 55, 65);
+        setColumnWidth(table, 1, 160, 210);
+        setColumnWidth(table, 2, 140, 170);
+        setColumnWidth(table, 3, 170, 220);
+        setColumnWidth(table, 4, 120, 150);
+        setColumnWidth(table, 5, 115, 135);
     }
 
     @Override

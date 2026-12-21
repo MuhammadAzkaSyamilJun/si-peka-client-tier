@@ -2,6 +2,7 @@ package com.sipeka.client.controller;
 
 import com.sipeka.client.model.Identifiable;
 import com.sipeka.client.service.CrudService;
+import com.sipeka.client.util.AttendancePdfExporter;
 import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.util.ValidationException;
@@ -11,12 +12,27 @@ import com.sipeka.client.worker.ApiTask;
 import com.sipeka.client.worker.ApiWorker;
 
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.JTable;
+import javax.swing.SwingWorker;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -286,6 +302,152 @@ public abstract class AbstractCrudController<T extends Identifiable, V extends A
             throw new ValidationException(label + " wajib dipilih.");
         }
         return selected;
+    }
+
+    // ===== Helper bersama pencarian & ekspor CSV/PDF (DRY) =====
+
+    protected static boolean containsIgnoreCase(String value, String keyword) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
+    }
+
+    protected static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    protected static String csvCell(String value) {
+        String safe = nullToEmpty(value);
+        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
+        }
+        return safe;
+    }
+
+    protected List<T> getVisibleItems() {
+        JTable table = view.getTable();
+        List<T> visible = new ArrayList<>(table.getRowCount());
+        for (int viewRow = 0; viewRow < table.getRowCount(); viewRow++) {
+            int modelRow = table.convertRowIndexToModel(viewRow);
+            if (modelRow >= 0 && modelRow < displayedItems.size()) {
+                visible.add(displayedItems.get(modelRow));
+            }
+        }
+        return visible;
+    }
+
+    protected void runCsvExport(String dialogTitle,
+                                String defaultFileName,
+                                String emptyWarning,
+                                String busyMessage,
+                                String headerLine,
+                                Function<T, String> rowMapper,
+                                String entityLabel) {
+        List<T> snapshot = new ArrayList<>(displayedItems);
+        if (snapshot.isEmpty()) {
+            view.showWarningDialog("Export CSV", emptyWarning);
+            return;
+        }
+        Path targetPath = chooseTargetFile(dialogTitle, "csv", "CSV Files (*.csv)", defaultFileName);
+        if (targetPath == null) {
+            return;
+        }
+
+        view.setBusy(true, busyMessage);
+        new SwingWorker<Integer, Void>() {
+            @Override
+            protected Integer doInBackground() throws IOException {
+                try (BufferedWriter writer = Files.newBufferedWriter(targetPath, StandardCharsets.UTF_8)) {
+                    writer.write("\uFEFFsep=,");
+                    writer.newLine();
+                    writer.write(headerLine);
+                    writer.newLine();
+                    for (T item : snapshot) {
+                        writer.write(rowMapper.apply(item));
+                        writer.newLine();
+                    }
+                }
+                return snapshot.size();
+            }
+
+            @Override
+            protected void done() {
+                view.setBusy(false, null);
+                try {
+                    int count = get();
+                    view.showStatus("Berhasil mengekspor " + count + " " + entityLabel + " ke " + targetPath.getFileName(),
+                            UiTheme.SUCCESS);
+                    JOptionPane.showMessageDialog(view,
+                            "Berhasil mengekspor " + count + " data " + entityLabel + " ke:\n" + targetPath,
+                            "Export CSV Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    handleError(e);
+                } catch (ExecutionException e) {
+                    handleError(e.getCause() instanceof Exception cause ? cause : e);
+                }
+            }
+        }.execute();
+    }
+
+    protected void runPdfAttendanceExport(String dialogTitle,
+                                          String defaultFileName,
+                                          List<T> items,
+                                          String pdfSubtitle,
+                                          String filterInfo,
+                                          String[] headers,
+                                          float[] widths,
+                                          BiFunction<Integer, T, String[]> rowMapper,
+                                          String busyMessage,
+                                          String entityLabel) {
+        Path targetPath = chooseTargetFile(dialogTitle, "pdf", "PDF Files (*.pdf)", defaultFileName);
+        if (targetPath == null) {
+            return;
+        }
+        List<String[]> rows = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            rows.add(rowMapper.apply(i + 1, items.get(i)));
+        }
+
+        view.setBusy(true, busyMessage);
+        new SwingWorker<Integer, Void>() {
+            @Override
+            protected Integer doInBackground() throws Exception {
+                AttendancePdfExporter.export(targetPath, pdfSubtitle, filterInfo, headers, widths, rows);
+                return rows.size();
+            }
+
+            @Override
+            protected void done() {
+                view.setBusy(false, null);
+                try {
+                    int count = get();
+                    view.showStatus("Berhasil mengekspor PDF absensi " + count + " " + entityLabel + " ke " + targetPath.getFileName(),
+                            UiTheme.SUCCESS);
+                    JOptionPane.showMessageDialog(view,
+                            "Berhasil mengekspor PDF absensi (" + count + " " + entityLabel + ") ke:\n" + targetPath,
+                            "Export PDF Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    handleError(e);
+                } catch (ExecutionException e) {
+                    handleError(e.getCause() instanceof Exception cause ? cause : e);
+                }
+            }
+        }.execute();
+    }
+
+    private Path chooseTargetFile(String dialogTitle, String extension, String description, String defaultFileName) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(dialogTitle);
+        chooser.setFileFilter(new FileNameExtensionFilter(description, extension));
+        chooser.setSelectedFile(new File(defaultFileName));
+        if (chooser.showSaveDialog(view) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        File selected = chooser.getSelectedFile();
+        String suffix = "." + extension.toLowerCase(Locale.ROOT);
+        return selected.getName().toLowerCase(Locale.ROOT).endsWith(suffix)
+                ? selected.toPath()
+                : Path.of(selected.getAbsolutePath() + suffix);
     }
 
     // ===== Hook untuk subclass Controller =====

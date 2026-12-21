@@ -5,7 +5,6 @@ import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.model.Tim;
 import com.sipeka.client.service.CrudService;
 import com.sipeka.client.service.SampleData;
-import com.sipeka.client.util.AttendancePdfExporter;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.util.ValidationException;
@@ -13,26 +12,14 @@ import com.sipeka.client.view.component.SimpleDocumentListener;
 import com.sipeka.client.view.master.TimTab;
 import com.sipeka.client.worker.ApiWorker;
 
-import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
-import javax.swing.JTable;
 import javax.swing.RowFilter;
-import javax.swing.SwingWorker;
 import javax.swing.Timer;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.TableModel;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.concurrent.ExecutionException;
 import java.util.regex.Pattern;
 
 /**
@@ -184,9 +171,9 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
                 boolean cabangMatch = idCabang == 0 || tim.getIdCabang() == idCabang;
                 boolean turnamenMatch = turnamenGameId == 0 || tim.getIdCabang() == turnamenGameId;
                 boolean keywordMatch = keyword.isEmpty()
-                        || contains(tim.getNamaTim(), keyword)
-                        || contains(tim.getTag(), keyword)
-                        || contains(tim.getNamaKapten(), keyword);
+                        || containsIgnoreCase(tim.getNamaTim(), keyword)
+                        || containsIgnoreCase(tim.getTag(), keyword)
+                        || containsIgnoreCase(tim.getNamaKapten(), keyword);
                 return cabangMatch && turnamenMatch && keywordMatch;
             }
         });
@@ -227,85 +214,28 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
                 });
     }
 
-    private static boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
-    }
-
     private void exportCsv() {
-        List<Tim> snapshot = new ArrayList<>(getDisplayedItems());
-        if (snapshot.isEmpty()) {
-            getView().showWarningDialog("Export CSV", "Tidak ada data tim untuk diekspor.");
-            return;
-        }
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Simpan Laporan Data Tim (CSV)");
-        chooser.setFileFilter(new FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
-        chooser.setSelectedFile(new File("laporan-tim.csv"));
-        if (chooser.showSaveDialog(getView()) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File selected = chooser.getSelectedFile();
-        Path targetPath = selected.getName().toLowerCase(Locale.ROOT).endsWith(".csv")
-                ? selected.toPath()
-                : Path.of(selected.getAbsolutePath() + ".csv");
-
-        getView().setBusy(true, "Mengekspor data tim ke CSV...");
-        new SwingWorker<Integer, Void>() {
-            @Override
-            protected Integer doInBackground() throws IOException {
-                try (BufferedWriter writer = Files.newBufferedWriter(targetPath, StandardCharsets.UTF_8)) {
-                    writer.write("\uFEFFsep=,");
-                    writer.newLine();
-                    writer.write("ID,Cabang,Nama Tim,Tag,Kapten,Kontak,Status Bayar,Kelayakan Tanding");
-                    writer.newLine();
-                    for (Tim tim : snapshot) {
-                        writer.write(String.join(",",
-                                csvCell(String.valueOf(tim.getId())),
-                                csvCell(tim.getNamaCabang()),
-                                csvCell(tim.getNamaTim()),
-                                csvCell(tim.getTag()),
-                                csvCell(tim.getNamaKapten()),
-                                csvCell(tim.getKontak()),
-                                csvCell(tim.getStatusBayar()),
-                                csvCell(tim.isLayakTanding() ? "LAYAK TANDING" : "BELUM LAYAK")));
-                        writer.newLine();
-                    }
-                }
-                return snapshot.size();
-            }
-
-            @Override
-            protected void done() {
-                getView().setBusy(false, null);
-                try {
-                    int count = get();
-                    getView().showStatus("Berhasil mengekspor " + count + " tim ke " + targetPath.getFileName(),
-                            UiTheme.SUCCESS);
-                    JOptionPane.showMessageDialog(getView(),
-                            "Berhasil mengekspor " + count + " data tim ke:\n" + targetPath,
-                            "Export CSV Berhasil", JOptionPane.INFORMATION_MESSAGE);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    handleError(e);
-                } catch (ExecutionException e) {
-                    handleError(e.getCause() instanceof Exception cause ? cause : e);
-                }
-            }
-        }.execute();
+        runCsvExport(
+                "Simpan Laporan Data Tim (CSV)",
+                "laporan-tim.csv",
+                "Tidak ada data tim untuk diekspor.",
+                "Mengekspor data tim ke CSV...",
+                "ID,Cabang,Nama Tim,Tag,Kapten,Kontak,Status Bayar,Kelayakan Tanding",
+                tim -> String.join(",",
+                        csvCell(String.valueOf(tim.getId())),
+                        csvCell(tim.getNamaCabang()),
+                        csvCell(tim.getNamaTim()),
+                        csvCell(tim.getTag()),
+                        csvCell(tim.getNamaKapten()),
+                        csvCell(tim.getKontak()),
+                        csvCell(tim.getStatusBayar()),
+                        csvCell(tim.isLayakTanding() ? "LAYAK TANDING" : "BELUM LAYAK")),
+                "tim");
     }
 
     private void exportPdfAbsensi() {
         TimTab view = getView();
-        List<Tim> allItems = getDisplayedItems();
-        JTable table = view.getTable();
-        List<Tim> visibleItems = new ArrayList<>(table.getRowCount());
-        for (int viewRow = 0; viewRow < table.getRowCount(); viewRow++) {
-            int modelRow = table.convertRowIndexToModel(viewRow);
-            if (modelRow >= 0 && modelRow < allItems.size()) {
-                visibleItems.add(allItems.get(modelRow));
-            }
-        }
+        List<Tim> visibleItems = getVisibleItems();
         if (visibleItems.isEmpty()) {
             view.showWarningDialog("Export PDF Absensi", "Tidak ada data tim yang tampil untuk diekspor.");
             return;
@@ -324,19 +254,6 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
             }
         }
 
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Simpan Daftar Hadir Tim (PDF)");
-        chooser.setFileFilter(new FileNameExtensionFilter("PDF Files (*.pdf)", "pdf"));
-        chooser.setSelectedFile(new File("absensi-tim.pdf"));
-        if (chooser.showSaveDialog(view) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File selected = chooser.getSelectedFile();
-        Path targetPath = selected.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")
-                ? selected.toPath()
-                : Path.of(selected.getAbsolutePath() + ".pdf");
-
         String cabangLabel = !allCabang
                 ? cabangFilter.toString()
                 : (!allTurnamen && turnamenFilter.getSingkatanGame() != null && !turnamenFilter.getSingkatanGame().isBlank()
@@ -349,60 +266,27 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
                 .comparing((Tim t) -> nullToEmpty(t.getNamaCabang()), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(t -> nullToEmpty(t.getNamaTim()), String.CASE_INSENSITIVE_ORDER));
 
-        List<String[]> rows = new ArrayList<>(visibleItems.size());
-        for (int i = 0; i < visibleItems.size(); i++) {
-            Tim tim = visibleItems.get(i);
-            rows.add(new String[]{
-                    String.valueOf(i + 1),
-                    nullToEmpty(tim.getNamaTim()),
-                    nullToEmpty(tim.getTag()),
-                    nullToEmpty(tim.getNamaKapten()),
-                    nullToEmpty(tim.getKontak()),
-                    nullToEmpty(tim.getStatusBayar()),
-                    ""
-            });
-        }
-
         String[] headers = {"No", "Nama Tim", "Tag", "Kapten", "Kontak", "Status Bayar", "Tanda Tangan / Paraf"};
         float[] widths = {7f, 19f, 8f, 15f, 14f, 12f, 25f};
 
-        view.setBusy(true, "Membuat PDF absensi tim...");
-        new SwingWorker<Integer, Void>() {
-            @Override
-            protected Integer doInBackground() throws Exception {
-                AttendancePdfExporter.export(targetPath, "Daftar Hadir Per Tim", filterInfo, headers, widths, rows);
-                return rows.size();
-            }
-
-            @Override
-            protected void done() {
-                view.setBusy(false, null);
-                try {
-                    int count = get();
-                    view.showStatus("Berhasil mengekspor PDF absensi " + count + " tim ke " + targetPath.getFileName(),
-                            UiTheme.SUCCESS);
-                    JOptionPane.showMessageDialog(view,
-                            "Berhasil mengekspor PDF absensi (" + count + " tim) ke:\n" + targetPath,
-                            "Export PDF Berhasil", JOptionPane.INFORMATION_MESSAGE);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    handleError(e);
-                } catch (ExecutionException e) {
-                    handleError(e.getCause() instanceof Exception cause ? cause : e);
-                }
-            }
-        }.execute();
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
-    }
-
-    private static String csvCell(String value) {
-        String safe = value == null ? "" : value;
-        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
-            return "\"" + safe.replace("\"", "\"\"") + "\"";
-        }
-        return safe;
+        runPdfAttendanceExport(
+                "Simpan Daftar Hadir Tim (PDF)",
+                "absensi-tim.pdf",
+                visibleItems,
+                "Daftar Hadir Per Tim",
+                filterInfo,
+                headers,
+                widths,
+                (no, tim) -> new String[]{
+                        String.valueOf(no),
+                        nullToEmpty(tim.getNamaTim()),
+                        nullToEmpty(tim.getTag()),
+                        nullToEmpty(tim.getNamaKapten()),
+                        nullToEmpty(tim.getKontak()),
+                        nullToEmpty(tim.getStatusBayar()),
+                        ""
+                },
+                "Membuat PDF absensi tim...",
+                "tim");
     }
 }

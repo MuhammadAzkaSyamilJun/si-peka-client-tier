@@ -8,6 +8,7 @@ import com.sipeka.client.view.component.UiFactory;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.JCheckBox;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -103,6 +104,14 @@ public final class RoleTab extends AbstractCrudTab<Role> {
     @Override
     protected int[] statusColumns() {
         return new int[]{COL_AKSES_KAS};
+    }
+
+    @Override
+    protected void configureTableColumnWidths(JTable table) {
+        setColumnWidth(table, 0, 55, 65);
+        setColumnWidth(table, 1, 150, 190);
+        setColumnWidth(table, 2, 140, 170);
+        setColumnWidth(table, 3, 260, 380);
     }
 
     @Override
