@@ -5,7 +5,6 @@ import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.model.Tim;
 import com.sipeka.client.service.CrudService;
 import com.sipeka.client.service.SampleData;
-import com.sipeka.client.util.AttendancePdfExporter;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.util.ValidationException;
@@ -13,20 +12,10 @@ import com.sipeka.client.view.component.SimpleDocumentListener;
 import com.sipeka.client.view.master.PemainTab;
 import com.sipeka.client.worker.ApiWorker;
 
-import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
-import javax.swing.JTable;
 import javax.swing.RowFilter;
-import javax.swing.SwingWorker;
 import javax.swing.Timer;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.TableModel;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,7 +23,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ExecutionException;
 
 /**
  * Controller MVC untuk sub-modul Data Pemain / Roster (/api/pemain):
@@ -124,9 +112,9 @@ public final class PemainController extends AbstractCrudController<Pemain, Pemai
         }
         List<Tim> filtered = new ArrayList<>();
         for (Tim tim : allLoadedTims) {
-            if (contains(tim.getNamaTim(), lower)
-                    || contains(tim.getTag(), lower)
-                    || contains(tim.getNamaKapten(), lower)) {
+            if (containsIgnoreCase(tim.getNamaTim(), lower)
+                    || containsIgnoreCase(tim.getTag(), lower)
+                    || containsIgnoreCase(tim.getNamaKapten(), lower)) {
                 filtered.add(tim);
             }
         }
@@ -216,9 +204,9 @@ public final class PemainController extends AbstractCrudController<Pemain, Pemai
                 boolean turnamenMatch = targetGameId == 0
                         || Integer.valueOf(targetGameId).equals(timToCabangMap.get(pemain.getIdTim()));
                 boolean keywordMatch = keyword.isEmpty()
-                        || contains(pemain.getNickname(), keyword)
-                        || contains(pemain.getNamaLengkap(), keyword)
-                        || contains(pemain.getRoleIngame(), keyword);
+                        || containsIgnoreCase(pemain.getNickname(), keyword)
+                        || containsIgnoreCase(pemain.getNamaLengkap(), keyword)
+                        || containsIgnoreCase(pemain.getRoleIngame(), keyword);
                 return turnamenMatch && keywordMatch;
             }
         });
@@ -231,83 +219,26 @@ public final class PemainController extends AbstractCrudController<Pemain, Pemai
                 + (targetGameId == 0 ? " (semua turnamen)." : " pada turnamen terpilih."), UiTheme.TEXT_MUTED);
     }
 
-    private static boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
-    }
-
     private void exportCsv() {
-        List<Pemain> snapshot = new ArrayList<>(getDisplayedItems());
-        if (snapshot.isEmpty()) {
-            getView().showWarningDialog("Export CSV", "Tidak ada data pemain untuk diekspor.");
-            return;
-        }
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Simpan Laporan Roster Pemain (CSV)");
-        chooser.setFileFilter(new FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
-        chooser.setSelectedFile(new File("laporan-pemain.csv"));
-        if (chooser.showSaveDialog(getView()) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File selected = chooser.getSelectedFile();
-        Path targetPath = selected.getName().toLowerCase(Locale.ROOT).endsWith(".csv")
-                ? selected.toPath()
-                : Path.of(selected.getAbsolutePath() + ".csv");
-
-        getView().setBusy(true, "Mengekspor data pemain ke CSV...");
-        new SwingWorker<Integer, Void>() {
-            @Override
-            protected Integer doInBackground() throws IOException {
-                try (BufferedWriter writer = Files.newBufferedWriter(targetPath, StandardCharsets.UTF_8)) {
-                    writer.write("\uFEFFsep=,");
-                    writer.newLine();
-                    writer.write("ID,Tim,Nickname,Nama Lengkap,Role In-Game,Status Roster");
-                    writer.newLine();
-                    for (Pemain pemain : snapshot) {
-                        writer.write(String.join(",",
-                                csvCell(String.valueOf(pemain.getId())),
-                                csvCell(pemain.getNamaTim()),
-                                csvCell(pemain.getNickname()),
-                                csvCell(pemain.getNamaLengkap()),
-                                csvCell(pemain.getRoleIngame()),
-                                csvCell(pemain.getStatusPemain())));
-                        writer.newLine();
-                    }
-                }
-                return snapshot.size();
-            }
-
-            @Override
-            protected void done() {
-                getView().setBusy(false, null);
-                try {
-                    int count = get();
-                    getView().showStatus("Berhasil mengekspor " + count + " pemain ke " + targetPath.getFileName(),
-                            UiTheme.SUCCESS);
-                    JOptionPane.showMessageDialog(getView(),
-                            "Berhasil mengekspor " + count + " data pemain ke:\n" + targetPath,
-                            "Export CSV Berhasil", JOptionPane.INFORMATION_MESSAGE);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    handleError(e);
-                } catch (ExecutionException e) {
-                    handleError(e.getCause() instanceof Exception cause ? cause : e);
-                }
-            }
-        }.execute();
+        runCsvExport(
+                "Simpan Laporan Roster Pemain (CSV)",
+                "laporan-pemain.csv",
+                "Tidak ada data pemain untuk diekspor.",
+                "Mengekspor data pemain ke CSV...",
+                "ID,Tim,Nickname,Nama Lengkap,Role In-Game,Status Roster",
+                pemain -> String.join(",",
+                        csvCell(String.valueOf(pemain.getId())),
+                        csvCell(pemain.getNamaTim()),
+                        csvCell(pemain.getNickname()),
+                        csvCell(pemain.getNamaLengkap()),
+                        csvCell(pemain.getRoleIngame()),
+                        csvCell(pemain.getStatusPemain())),
+                "pemain");
     }
 
     private void exportPdfAbsensi() {
         PemainTab view = getView();
-        List<Pemain> allItems = getDisplayedItems();
-        JTable table = view.getTable();
-        List<Pemain> visibleItems = new ArrayList<>(table.getRowCount());
-        for (int viewRow = 0; viewRow < table.getRowCount(); viewRow++) {
-            int modelRow = table.convertRowIndexToModel(viewRow);
-            if (modelRow >= 0 && modelRow < allItems.size()) {
-                visibleItems.add(allItems.get(modelRow));
-            }
-        }
+        List<Pemain> visibleItems = getVisibleItems();
         if (visibleItems.isEmpty()) {
             view.showWarningDialog("Export PDF Absensi", "Tidak ada data pemain yang tampil untuk diekspor.");
             return;
@@ -324,19 +255,6 @@ public final class PemainController extends AbstractCrudController<Pemain, Pemai
             }
         }
 
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Simpan Daftar Hadir Pemain / Roster (PDF)");
-        chooser.setFileFilter(new FileNameExtensionFilter("PDF Files (*.pdf)", "pdf"));
-        chooser.setSelectedFile(new File("absensi-pemain.pdf"));
-        if (chooser.showSaveDialog(view) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File selected = chooser.getSelectedFile();
-        Path targetPath = selected.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")
-                ? selected.toPath()
-                : Path.of(selected.getAbsolutePath() + ".pdf");
-
         String turnamenLabel = !allTurnamen ? turnamenFilter.toString() : "Semua Turnamen";
         String cabangLabel = (!allTurnamen
                 && turnamenFilter.getSingkatanGame() != null && !turnamenFilter.getSingkatanGame().isBlank())
@@ -349,60 +267,27 @@ public final class PemainController extends AbstractCrudController<Pemain, Pemai
                 .thenComparingInt(p -> Pemain.STATUS_INTI.equalsIgnoreCase(p.getStatusPemain()) ? 0 : 1)
                 .thenComparing(p -> nullToEmpty(p.getNickname()), String.CASE_INSENSITIVE_ORDER));
 
-        List<String[]> rows = new ArrayList<>(visibleItems.size());
-        for (int i = 0; i < visibleItems.size(); i++) {
-            Pemain pemain = visibleItems.get(i);
-            rows.add(new String[]{
-                    String.valueOf(i + 1),
-                    nullToEmpty(pemain.getNamaTim()),
-                    nullToEmpty(pemain.getNickname()),
-                    nullToEmpty(pemain.getNamaLengkap()),
-                    nullToEmpty(pemain.getRoleIngame()),
-                    nullToEmpty(pemain.getStatusPemain()),
-                    ""
-            });
-        }
-
         String[] headers = {"No", "Nama Tim", "Nickname", "Nama Lengkap", "Role", "Status Roster", "Tanda Tangan / Paraf"};
         float[] widths = {7f, 16f, 13f, 18f, 12f, 11f, 23f};
 
-        view.setBusy(true, "Membuat PDF absensi pemain...");
-        new SwingWorker<Integer, Void>() {
-            @Override
-            protected Integer doInBackground() throws Exception {
-                AttendancePdfExporter.export(targetPath, "Daftar Hadir Per Anggota / Roster", filterInfo, headers, widths, rows);
-                return rows.size();
-            }
-
-            @Override
-            protected void done() {
-                view.setBusy(false, null);
-                try {
-                    int count = get();
-                    view.showStatus("Berhasil mengekspor PDF absensi " + count + " pemain ke " + targetPath.getFileName(),
-                            UiTheme.SUCCESS);
-                    JOptionPane.showMessageDialog(view,
-                            "Berhasil mengekspor PDF absensi (" + count + " pemain) ke:\n" + targetPath,
-                            "Export PDF Berhasil", JOptionPane.INFORMATION_MESSAGE);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    handleError(e);
-                } catch (ExecutionException e) {
-                    handleError(e.getCause() instanceof Exception cause ? cause : e);
-                }
-            }
-        }.execute();
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
-    }
-
-    private static String csvCell(String value) {
-        String safe = value == null ? "" : value;
-        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
-            return "\"" + safe.replace("\"", "\"\"") + "\"";
-        }
-        return safe;
+        runPdfAttendanceExport(
+                "Simpan Daftar Hadir Pemain / Roster (PDF)",
+                "absensi-pemain.pdf",
+                visibleItems,
+                "Daftar Hadir Per Anggota / Roster",
+                filterInfo,
+                headers,
+                widths,
+                (no, pemain) -> new String[]{
+                        String.valueOf(no),
+                        nullToEmpty(pemain.getNamaTim()),
+                        nullToEmpty(pemain.getNickname()),
+                        nullToEmpty(pemain.getNamaLengkap()),
+                        nullToEmpty(pemain.getRoleIngame()),
+                        nullToEmpty(pemain.getStatusPemain()),
+                        ""
+                },
+                "Membuat PDF absensi pemain...",
+                "pemain");
     }
 }

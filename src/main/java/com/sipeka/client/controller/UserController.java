@@ -235,14 +235,6 @@ public final class UserController extends AbstractCrudController<User, UserTab> 
         }.execute();
     }
 
-    private static String csvCell(String value) {
-        String safe = value == null ? "" : value;
-        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
-            return "\"" + safe.replace("\"", "\"\"") + "\"";
-        }
-        return safe;
-    }
-
     /**
      * SwingWorker pencarian user asynchronous:
      * memanggil GET /api/user?q=... di background thread, memfilter kecocokan kata kunci,

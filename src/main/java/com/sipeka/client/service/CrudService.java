@@ -16,7 +16,7 @@ import java.util.List;
  * Service CRUD generik untuk satu resource REST:
  * <pre>
  *   GET    {endpoint}          -> findAll()
- *   GET    {endpoint}?q=kata    -> search()
+ *   GET    {endpoint}?search=kata -> search()
  *   POST   {endpoint}          -> create()
  *   PUT    {endpoint}/{id}     -> update()
  *   DELETE {endpoint}/{id}     -> delete()
