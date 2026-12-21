@@ -16,7 +16,7 @@ public class FormPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private static final int DEFAULT_COLUMNS = 3;
-    private static final String FIELD_HEIGHT = "h 36!";
+    private static final String FIELD_HEIGHT = "h 34!";
 
     private final int desktopColumns;
     private int activeColumns;
@@ -77,7 +77,7 @@ public class FormPanel extends JPanel {
 
         if (field instanceof JLabel) {
             field.setFont(UiTheme.FONT_BODY_BOLD);
-            block.add(field, "h 36!, aligny center");
+            block.add(field, "h 34!, aligny center");
         } else if (field instanceof JCheckBox checkBox) {
             checkBox.setOpaque(false);
             checkBox.setFont(UiTheme.FONT_BODY);

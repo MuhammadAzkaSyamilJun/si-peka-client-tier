@@ -8,17 +8,26 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
 import javax.swing.RowSorter;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.LayoutManager;
+import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.List;
 
 /**
@@ -45,6 +54,8 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
     private final JLabel lblTitle;
     private final JLabel lblSubtitle;
     private final JLabel lblStatus = new JLabel(" ");
+    private int activeSelectedViewRow = -1;
+    private boolean deselectOnRelease;
 
     protected AbstractCrudTab(String title, String[] columns) {
         this(title, "Kelola data melalui formulir di bawah atau klik baris tabel untuk menyunting.", columns);
@@ -94,11 +105,87 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         card.add(buttonBar);
         card.add(divider, "gapy 2 2");
         card.add(toolbarPanel);
-        card.add(UiFactory.createTableScrollPane(table));
+        card.add(UiFactory.createTableScrollPane(table), "hmin 280, grow, push");
         card.add(lblStatus);
-        add(card);
 
+        ScrollableWrapper wrapper = new ScrollableWrapper(new MigLayout("fill, insets 0", "[grow,fill]", "[grow,fill]"));
+        wrapper.setOpaque(false);
+        wrapper.add(card);
+
+        JScrollPane outerScroll = new JScrollPane(wrapper,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        outerScroll.setBorder(BorderFactory.createEmptyBorder());
+        outerScroll.setOpaque(false);
+        outerScroll.getViewport().setOpaque(false);
+        outerScroll.getVerticalScrollBar().setUnitIncrement(16);
+        add(outerScroll);
+
+        installTableDeselectBehavior();
         installResponsiveListener();
+    }
+
+    private void installTableDeselectBehavior() {
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                activeSelectedViewRow = table.getSelectedRow();
+            }
+        });
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) {
+                    deselectOnRelease = false;
+                    return;
+                }
+                int clickedRow = table.rowAtPoint(e.getPoint());
+                deselectOnRelease = clickedRow >= 0 && clickedRow == activeSelectedViewRow;
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (deselectOnRelease) {
+                    deselectOnRelease = false;
+                    table.clearSelection();
+                    activeSelectedViewRow = -1;
+                    clearForm();
+                    setEditMode(false);
+                }
+            }
+        });
+    }
+
+    private static final class ScrollableWrapper extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
+
+        ScrollableWrapper(LayoutManager layout) {
+            super(layout);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() != null && getParent().getHeight() > getPreferredSize().height;
+        }
     }
 
     private void installResponsiveListener() {

@@ -18,28 +18,30 @@ public class CrudButtonBar extends JPanel {
     private final JButton btnHapus = UiFactory.createDangerButton("Hapus");
     private final JButton btnBersihkan = UiFactory.createSecondaryButton("Bersihkan");
     private final JButton btnRefresh = UiFactory.createSecondaryButton("Refresh");
-    private final JPanel extraPanel = new JPanel(new MigLayout("insets 0, gapx 8"));
+    private final JPanel extraPanel = new JPanel(new MigLayout("insets 0, gapx 8", "[]", "[34!]"));
     private boolean editMode;
 
     public CrudButtonBar() {
-        super(new MigLayout("insets 2 0 4 0, gapx 8", "[][][][][]push[]"));
+        super(new MigLayout("fillx, insets 2 0 4 0, gapx 8, hidemode 3", "[][][]push[][][]", "[34!]"));
         initializeUI();
     }
 
     private void initializeUI() {
         setOpaque(false);
         extraPanel.setOpaque(false);
-        add(btnSimpan, "h 36!");
-        add(btnUbah, "h 36!");
-        add(btnHapus, "h 36!");
-        add(btnBersihkan, "h 36!");
-        add(btnRefresh, "h 36!");
+        extraPanel.setVisible(false);
+        add(btnSimpan);
+        add(btnUbah);
+        add(btnHapus);
+        add(btnBersihkan);
+        add(btnRefresh);
         add(extraPanel);
         setEditMode(false);
     }
 
     public void addExtraComponent(JComponent component) {
-        extraPanel.add(component, "h 36!");
+        extraPanel.add(component);
+        extraPanel.setVisible(true);
     }
 
     /** Mode tambah: Simpan aktif. Mode edit (baris dipilih): Ubah & Hapus aktif. */
