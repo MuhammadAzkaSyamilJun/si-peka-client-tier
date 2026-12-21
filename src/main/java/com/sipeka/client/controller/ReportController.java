@@ -5,6 +5,7 @@ import com.sipeka.client.model.ArusKasReport;
 import com.sipeka.client.model.KasTransaksi;
 import com.sipeka.client.model.KompetisiReport;
 import com.sipeka.client.util.ErrorHandler;
+import com.sipeka.client.util.PdfExporter;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.view.ReportPanel;
 import com.sipeka.client.worker.ApiWorker;
@@ -73,14 +74,15 @@ public final class ReportController {
         if (view.hasArusKasTab()) {
             view.getBtnTerapkanFilter().addActionListener(e -> handleTerapkanFilter());
             view.getBtnResetFilter().addActionListener(e -> handleResetFilter());
-            view.getBtnExportArusPdf().addActionListener(e -> view.showInfo("Ekspor PDF",
-                    "Ekspor PDF Laporan Arus Kas disiapkan untuk tahap rilis."));
+            view.getBtnExportArusPdf().addActionListener(e ->
+                    PdfExporter.exportTable(view, view.getArusKasTable(), "Laporan Arus Kas"));
             view.getArusKasTable().getRowSorter().addRowSorterListener(e -> refreshArusSummaryFromTable());
         }
 
         view.getCbTurnamen().addActionListener(e -> renderKompetisi(view.getSelectedTurnamen()));
-        view.getBtnExportKompetisiPdf().addActionListener(e -> view.showInfo("Ekspor PDF",
-                "Ekspor PDF Laporan Kompetisi \"" + view.getSelectedTurnamen() + "\" disiapkan untuk tahap rilis."));
+        view.getBtnExportKompetisiPdf().addActionListener(e ->
+                PdfExporter.exportTable(view, view.getKlasemenTable(),
+                        "Laporan Kompetisi - " + view.getSelectedTurnamen()));
     }
 
     private void loadInitialData() {
