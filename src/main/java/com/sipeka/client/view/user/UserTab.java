@@ -4,9 +4,11 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.Role;
 import com.sipeka.client.model.User;
 import com.sipeka.client.util.UiTheme;
+import com.sipeka.client.view.UserManagementPanel;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.UiFactory;
+import net.miginfocom.swing.MigLayout;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -15,6 +17,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 import java.util.List;
 
 /**
@@ -25,9 +30,14 @@ public final class UserTab extends AbstractCrudTab<User> {
     private static final long serialVersionUID = 1L;
 
     public static final int MIN_PASSWORD_LENGTH = 6;
+    private static final int COMPACT_MAX_WIDTH = 640;
+    private static final int MEDIUM_MAX_WIDTH = 1024;
     private static final String[] COLUMNS = {"ID", "Username", "Nama Lengkap", "Email", "Role", "Status Akun"};
     private static final int COL_STATUS = 5;
 
+    private FormPanel formPanel;
+    private JPanel toolbarRef;
+    private int currentBreakpoint = -1;
     private final JTextField txtUsername = UiFactory.createTextField("Username login");
     private final JPasswordField txtPassword = new JPasswordField();
     private final JTextField txtNamaLengkap = UiFactory.createTextField("Nama lengkap pengguna");
@@ -36,6 +46,7 @@ public final class UserTab extends AbstractCrudTab<User> {
     private final JCheckBox chkActive = new JCheckBox("Akun diizinkan login (Aktif)", true);
     private final JTextField txtCari = UiFactory.createTextField("Ketik username, nama lengkap, role, atau email...");
     private final JButton btnToggleActive = UiFactory.createSecondaryButton("Nonaktifkan Akun");
+    private final JButton btnExportCsv = UiFactory.createSecondaryButton("Export CSV");
 
     public UserTab() {
         super("Manajemen Data User",
@@ -51,7 +62,25 @@ public final class UserTab extends AbstractCrudTab<User> {
         txtCari.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         btnToggleActive.setEnabled(false);
         getButtonBar().addExtraComponent(btnToggleActive);
+        getButtonBar().addExtraComponent(btnExportCsv);
         updatePasswordHint(true);
+        UserManagementPanel.applyDarkCrudTab(this, statusColumns());
+
+        for (ComponentListener listener : getComponentListeners()) {
+            removeComponentListener(listener);
+        }
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                applyResponsiveLayout(getWidth());
+            }
+        });
+    }
+
+    @Override
+    protected FormPanel createFormPanel() {
+        this.formPanel = new FormPanel(3);
+        return this.formPanel;
     }
 
     @Override
@@ -66,11 +95,76 @@ public final class UserTab extends AbstractCrudTab<User> {
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
+        this.toolbarRef = toolbar;
+        toolbar.setBackground(UiTheme.SURFACE_MUTED);
+        toolbar.putClientProperty(FlatClientProperties.STYLE, "arc: 10; background: #161F33; border: 1,1,1,1,#1E293B,1,10");
+        toolbar.setLayout(new MigLayout("fillx, insets 8 12 8 12, gapx 10", "[][320::,grow,fill]", "[34!]"));
         JLabel lblSearch = new JLabel("Pencarian User:");
         lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
         lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
         toolbar.add(lblSearch);
-        toolbar.add(txtCari, "w 320::, h 34!, growx");
+        toolbar.add(txtCari);
+    }
+
+    private void applyResponsiveLayout(int width) {
+        if (width <= 0 || formPanel == null) {
+            return;
+        }
+        int breakpoint = width <= COMPACT_MAX_WIDTH ? 0 : (width <= MEDIUM_MAX_WIDTH ? 1 : 2);
+        if (breakpoint == currentBreakpoint) {
+            return;
+        }
+        currentBreakpoint = breakpoint;
+
+        int cols = switch (breakpoint) {
+            case 0 -> 1;
+            case 1 -> 2;
+            default -> 3;
+        };
+        formPanel.setColumns(cols);
+
+        if (getButtonBar().getLayout() instanceof MigLayout mig) {
+            if (breakpoint == 0) {
+                mig.setLayoutConstraints("wrap 2, fillx, insets 2 0 4 0, gap 8, hidemode 3");
+                mig.setColumnConstraints("[grow,fill][grow,fill]");
+                mig.setRowConstraints("[34!][34!][]");
+            } else {
+                mig.setLayoutConstraints("fillx, insets 2 0 4 0, gapx 8, hidemode 3");
+                mig.setColumnConstraints("[][][]push[][][]");
+                mig.setRowConstraints("[34!]");
+            }
+            if (btnToggleActive.getParent() != null && btnToggleActive.getParent().getLayout() instanceof MigLayout extraMig) {
+                if (breakpoint == 0) {
+                    extraMig.setLayoutConstraints("wrap 1, fillx, insets 0, gapy 6");
+                    extraMig.setColumnConstraints("[grow,fill]");
+                    extraMig.setRowConstraints("[34!][34!]");
+                } else {
+                    extraMig.setLayoutConstraints("insets 0, gapx 8");
+                    extraMig.setColumnConstraints("[][]");
+                    extraMig.setRowConstraints("[34!]");
+                }
+                btnToggleActive.getParent().revalidate();
+            }
+            getButtonBar().revalidate();
+            getButtonBar().repaint();
+        }
+
+        if (toolbarRef != null && toolbarRef.getLayout() instanceof MigLayout tbMig) {
+            if (breakpoint == 0) {
+                tbMig.setLayoutConstraints("wrap 1, fillx, insets 8 12 8 12, gapy 6");
+                tbMig.setColumnConstraints("[grow,fill]");
+                tbMig.setRowConstraints("[][34!]");
+            } else {
+                tbMig.setLayoutConstraints("fillx, insets 8 12 8 12, gapx 10");
+                tbMig.setColumnConstraints("[][320::,grow,fill]");
+                tbMig.setRowConstraints("[34!]");
+            }
+            toolbarRef.revalidate();
+            toolbarRef.repaint();
+        }
+
+        revalidate();
+        repaint();
     }
 
     @Override
@@ -195,5 +289,9 @@ public final class UserTab extends AbstractCrudTab<User> {
 
     public JButton getBtnToggleActive() {
         return btnToggleActive;
+    }
+
+    public JButton getBtnExportCsv() {
+        return btnExportCsv;
     }
 }

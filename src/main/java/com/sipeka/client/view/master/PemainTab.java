@@ -2,16 +2,23 @@ package com.sipeka.client.view.master;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.Pemain;
+import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.model.Tim;
 import com.sipeka.client.util.UiTheme;
+import com.sipeka.client.view.UserManagementPanel;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.UiFactory;
+import net.miginfocom.swing.MigLayout;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 import java.util.List;
 import java.util.Objects;
 
@@ -22,21 +29,28 @@ import java.util.Objects;
 public final class PemainTab extends AbstractCrudTab<Pemain> {
     private static final long serialVersionUID = 1L;
 
+    private static final int COMPACT_MAX_WIDTH = 640;
+    private static final int MEDIUM_MAX_WIDTH = 1024;
     private static final String[] COLUMNS = {"ID", "Tim", "Nickname", "Nama Lengkap", "Role In-Game", "Status Roster"};
     private static final int COL_STATUS = 5;
     private static final String[] ROLE_SUGGESTIONS = {
             "Jungler", "Gold Laner", "EXP Laner", "Mid Laner", "Roamer",
             "Duelist", "Controller", "Initiator", "Sentinel", "Flex"
     };
-    private static final Tim ALL_TIM = new Tim(0, 0, null, "Semua Tim", null, null, null, null, null);
+    private static final PengaturanTurnamen ALL_TURNAMEN = new PengaturanTurnamen(
+            0, 0, "", "Semua Turnamen", 0, 0, 0, 0, 0, 0, "", 0);
 
+    private FormPanel formPanel;
+    private JPanel toolbarRef;
+    private int currentBreakpoint = -1;
     private final JComboBox<Tim> cmbTim = new JComboBox<>();
     private final JTextField txtNickname = UiFactory.createTextField("Nickname in-game, mis. PWV.Kairi");
     private final JTextField txtNamaLengkap = UiFactory.createTextField("Nama lengkap pemain");
     private final JComboBox<String> cmbRoleIngame = new JComboBox<>(ROLE_SUGGESTIONS);
     private final JComboBox<String> cmbStatus = new JComboBox<>(new String[]{Pemain.STATUS_INTI, Pemain.STATUS_CADANGAN});
-    private final JComboBox<Tim> cmbFilterTim = new JComboBox<>();
+    private final JComboBox<PengaturanTurnamen> cmbFilterTurnamen = new JComboBox<>();
     private final JTextField txtCari = UiFactory.createTextField("Cari nickname, nama lengkap, atau role...");
+    private final JButton btnExportCsv = UiFactory.createSecondaryButton("Export CSV");
 
     public PemainTab() {
         super("Master Data Pemain (Roster)",
@@ -49,6 +63,23 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     protected void initializeUI() {
         super.initializeUI();
         cmbRoleIngame.setEditable(true);
+        getButtonBar().addExtraComponent(btnExportCsv);
+        UserManagementPanel.applyDarkCrudTab(this, statusColumns());
+        for (ComponentListener listener : getComponentListeners()) {
+            removeComponentListener(listener);
+        }
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                applyResponsiveLayout(getWidth());
+            }
+        });
+    }
+
+    @Override
+    protected FormPanel createFormPanel() {
+        this.formPanel = new FormPanel(3);
+        return this.formPanel;
     }
 
     @Override
@@ -62,9 +93,11 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
+        this.toolbarRef = toolbar;
+        toolbar.setLayout(new MigLayout("fillx, insets 8 12 8 12, gapx 10", "[][240!]18[][240::,grow,fill]", "[34!]"));
         txtCari.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
 
-        JLabel lblFilter = new JLabel("Filter Tim:");
+        JLabel lblFilter = new JLabel("Filter Turnamen:");
         lblFilter.setFont(UiTheme.FONT_SMALL_BOLD);
         lblFilter.setForeground(UiTheme.TEXT_SUBTLE);
 
@@ -73,9 +106,77 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
 
         toolbar.add(lblFilter);
-        toolbar.add(cmbFilterTim, "w 220!, h 34!");
-        toolbar.add(lblSearch, "gapleft 8");
-        toolbar.add(txtCari, "w 240::, h 34!, growx");
+        toolbar.add(cmbFilterTurnamen);
+        toolbar.add(lblSearch);
+        toolbar.add(txtCari);
+    }
+
+    private void applyResponsiveLayout(int width) {
+        if (width <= 0 || formPanel == null) {
+            return;
+        }
+        int breakpoint = width <= COMPACT_MAX_WIDTH ? 0 : (width <= MEDIUM_MAX_WIDTH ? 1 : 2);
+        if (breakpoint == currentBreakpoint) {
+            return;
+        }
+        currentBreakpoint = breakpoint;
+
+        int cols = switch (breakpoint) {
+            case 0 -> 1;
+            case 1 -> 2;
+            default -> 3;
+        };
+        formPanel.setColumns(cols);
+
+        if (getButtonBar().getLayout() instanceof MigLayout mig) {
+            if (breakpoint == 0) {
+                mig.setLayoutConstraints("wrap 2, fillx, insets 2 0 4 0, gap 8, hidemode 3");
+                mig.setColumnConstraints("[grow,fill][grow,fill]");
+                mig.setRowConstraints("[34!][34!][34!]");
+            } else {
+                mig.setLayoutConstraints("fillx, insets 2 0 4 0, gapx 8, hidemode 3");
+                mig.setColumnConstraints("[][][]push[][][]");
+                mig.setRowConstraints("[34!]");
+            }
+            getButtonBar().revalidate();
+            getButtonBar().repaint();
+        }
+        if (btnExportCsv.getParent() != null && btnExportCsv.getParent().getLayout() instanceof MigLayout extraMig) {
+            if (breakpoint == 0) {
+                extraMig.setLayoutConstraints("fillx, insets 0");
+                extraMig.setColumnConstraints("[grow,fill]");
+            } else {
+                extraMig.setLayoutConstraints("insets 0, gapx 8");
+                extraMig.setColumnConstraints("[]");
+            }
+            extraMig.setRowConstraints("[34!]");
+            btnExportCsv.getParent().revalidate();
+        }
+
+        if (toolbarRef != null && toolbarRef.getLayout() instanceof MigLayout tbMig) {
+            switch (breakpoint) {
+                case 0 -> {
+                    tbMig.setLayoutConstraints("wrap 1, fillx, insets 8 12 8 12, gapy 6");
+                    tbMig.setColumnConstraints("[grow,fill]");
+                    tbMig.setRowConstraints("[][34!][][34!]");
+                }
+                case 1 -> {
+                    tbMig.setLayoutConstraints("wrap 2, fillx, insets 8 12 8 12, gapx 10, gapy 8");
+                    tbMig.setColumnConstraints("[][grow,fill]");
+                    tbMig.setRowConstraints("[34!][34!]");
+                }
+                default -> {
+                    tbMig.setLayoutConstraints("fillx, insets 8 12 8 12, gapx 10");
+                    tbMig.setColumnConstraints("[][240!]18[][240::,grow,fill]");
+                    tbMig.setRowConstraints("[34!]");
+                }
+            }
+            toolbarRef.revalidate();
+            toolbarRef.repaint();
+        }
+
+        revalidate();
+        repaint();
     }
 
     @Override
@@ -120,20 +221,25 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
 
     public void setTimOptions(List<Tim> timList) {
         Tim formSelection = getSelectedTim();
-        Tim filterSelection = getSelectedFilterTim();
 
         cmbTim.removeAllItems();
-        cmbFilterTim.removeAllItems();
-        cmbFilterTim.addItem(ALL_TIM);
         for (Tim tim : timList) {
             cmbTim.addItem(tim);
-            cmbFilterTim.addItem(tim);
         }
         if (formSelection != null) {
             UiFactory.selectById(cmbTim, formSelection.getId());
         }
-        if (filterSelection != null) {
-            UiFactory.selectById(cmbFilterTim, filterSelection.getId());
+    }
+
+    public void setTurnamenOptions(List<PengaturanTurnamen> turnamenList) {
+        PengaturanTurnamen previous = getSelectedFilterTurnamen();
+        cmbFilterTurnamen.removeAllItems();
+        cmbFilterTurnamen.addItem(ALL_TURNAMEN);
+        for (PengaturanTurnamen item : turnamenList) {
+            cmbFilterTurnamen.addItem(item);
+        }
+        if (previous != null) {
+            UiFactory.selectById(cmbFilterTurnamen, previous.getId());
         }
     }
 
@@ -184,13 +290,13 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         return index >= 0 ? cmbStatus.getItemAt(index) : null;
     }
 
-    public JComboBox<Tim> getCmbFilterTim() {
-        return cmbFilterTim;
+    public JComboBox<PengaturanTurnamen> getCmbFilterTurnamen() {
+        return cmbFilterTurnamen;
     }
 
-    public Tim getSelectedFilterTim() {
-        int index = cmbFilterTim.getSelectedIndex();
-        return index >= 0 ? cmbFilterTim.getItemAt(index) : null;
+    public PengaturanTurnamen getSelectedFilterTurnamen() {
+        int index = cmbFilterTurnamen.getSelectedIndex();
+        return index >= 0 ? cmbFilterTurnamen.getItemAt(index) : null;
     }
 
     public JTextField getTxtCari() {
@@ -199,5 +305,9 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
 
     public String getSearchKeyword() {
         return txtCari.getText().trim();
+    }
+
+    public JButton getBtnExportCsv() {
+        return btnExportCsv;
     }
 }

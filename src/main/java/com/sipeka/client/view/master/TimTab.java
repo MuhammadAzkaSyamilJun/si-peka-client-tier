@@ -2,19 +2,26 @@ package com.sipeka.client.view.master;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.CabangGame;
+import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.model.Tim;
 import com.sipeka.client.util.UiTheme;
+import com.sipeka.client.view.UserManagementPanel;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.PillLabel;
 import com.sipeka.client.view.component.UiFactory;
 import net.miginfocom.swing.MigLayout;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import java.awt.Color;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -25,13 +32,20 @@ import java.util.List;
 public final class TimTab extends AbstractCrudTab<Tim> {
     private static final long serialVersionUID = 1L;
 
+    private static final int COMPACT_MAX_WIDTH = 640;
+    private static final int MEDIUM_MAX_WIDTH = 1024;
     private static final String[] COLUMNS = {
             "ID", "Cabang", "Nama Tim", "Tag", "Kapten", "Kontak", "Status Bayar", "Kelayakan Tanding"
     };
     private static final int COL_STATUS_BAYAR = 6;
     private static final int COL_KELAYAKAN = 7;
     private static final CabangGame ALL_CABANG = new CabangGame(0, "Semua Cabang", "", 0, BigDecimal.ZERO);
+    private static final PengaturanTurnamen ALL_TURNAMEN = new PengaturanTurnamen(
+            0, 0, "", "Semua Turnamen", 0, 0, 0, 0, 0, 0, "", 0);
 
+    private FormPanel formPanel;
+    private JPanel toolbarRef;
+    private int currentBreakpoint = -1;
     private final JComboBox<CabangGame> cmbCabang = new JComboBox<>();
     private final JTextField txtNamaTim = UiFactory.createTextField("Nama tim peserta");
     private final JTextField txtTag = UiFactory.createTextField("Tag tim, mis. PWV");
@@ -40,13 +54,37 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     private final PillLabel lblStatusBayar = new PillLabel(Tim.STATUS_BELUM_LUNAS, SwingConstants.CENTER, 4, 12);
     private final PillLabel lblKelayakan = new PillLabel("BELUM LAYAK", SwingConstants.CENTER, 4, 12);
     private final JComboBox<CabangGame> cmbFilterCabang = new JComboBox<>();
+    private final JComboBox<PengaturanTurnamen> cmbFilterTurnamen = new JComboBox<>();
     private final JTextField txtCari = UiFactory.createTextField("Cari nama tim, tag, atau kapten...");
+    private final JButton btnExportCsv = UiFactory.createSecondaryButton("Export CSV");
 
     public TimTab() {
         super("Master Data Tim",
                 "Pendaftaran tim baru dimulai dengan status BELUM_LUNAS dan berubah otomatis saat pembayaran divalidasi.",
                 COLUMNS);
         initializeUI();
+    }
+
+    @Override
+    protected void initializeUI() {
+        super.initializeUI();
+        getButtonBar().addExtraComponent(btnExportCsv);
+        UserManagementPanel.applyDarkCrudTab(this, statusColumns());
+        for (ComponentListener listener : getComponentListeners()) {
+            removeComponentListener(listener);
+        }
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                applyResponsiveLayout(getWidth());
+            }
+        });
+    }
+
+    @Override
+    protected FormPanel createFormPanel() {
+        this.formPanel = new FormPanel(3);
+        return this.formPanel;
     }
 
     @Override
@@ -68,20 +106,88 @@ public final class TimTab extends AbstractCrudTab<Tim> {
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
+        this.toolbarRef = toolbar;
+        toolbar.setLayout(new MigLayout("wrap 4, fillx, insets 8 12 8 12, gapx 10, gapy 8", "[][grow,fill]14[][grow,fill]", "[34!][34!]"));
         txtCari.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
 
         JLabel lblFilter = new JLabel("Filter Cabang:");
         lblFilter.setFont(UiTheme.FONT_SMALL_BOLD);
         lblFilter.setForeground(UiTheme.TEXT_SUBTLE);
 
+        JLabel lblTurnamen = new JLabel("Filter Turnamen:");
+        lblTurnamen.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblTurnamen.setForeground(UiTheme.TEXT_SUBTLE);
+
         JLabel lblSearch = new JLabel("Cari Tim:");
         lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
         lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
 
         toolbar.add(lblFilter);
-        toolbar.add(cmbFilterCabang, "w 210!, h 34!");
-        toolbar.add(lblSearch, "gapleft 8");
-        toolbar.add(txtCari, "w 240::, h 34!, growx");
+        toolbar.add(cmbFilterCabang);
+        toolbar.add(lblTurnamen);
+        toolbar.add(cmbFilterTurnamen);
+        toolbar.add(lblSearch);
+        toolbar.add(txtCari, "spanx, growx");
+    }
+
+    private void applyResponsiveLayout(int width) {
+        if (width <= 0 || formPanel == null) {
+            return;
+        }
+        int breakpoint = width <= COMPACT_MAX_WIDTH ? 0 : (width <= MEDIUM_MAX_WIDTH ? 1 : 2);
+        if (breakpoint == currentBreakpoint) {
+            return;
+        }
+        currentBreakpoint = breakpoint;
+
+        int cols = switch (breakpoint) {
+            case 0 -> 1;
+            case 1 -> 2;
+            default -> 3;
+        };
+        formPanel.setColumns(cols);
+
+        if (getButtonBar().getLayout() instanceof MigLayout mig) {
+            if (breakpoint == 0) {
+                mig.setLayoutConstraints("wrap 2, fillx, insets 2 0 4 0, gap 8, hidemode 3");
+                mig.setColumnConstraints("[grow,fill][grow,fill]");
+                mig.setRowConstraints("[34!][34!][34!]");
+            } else {
+                mig.setLayoutConstraints("fillx, insets 2 0 4 0, gapx 8, hidemode 3");
+                mig.setColumnConstraints("[][][]push[][][]");
+                mig.setRowConstraints("[34!]");
+            }
+            getButtonBar().revalidate();
+            getButtonBar().repaint();
+        }
+        if (btnExportCsv.getParent() != null && btnExportCsv.getParent().getLayout() instanceof MigLayout extraMig) {
+            if (breakpoint == 0) {
+                extraMig.setLayoutConstraints("fillx, insets 0");
+                extraMig.setColumnConstraints("[grow,fill]");
+            } else {
+                extraMig.setLayoutConstraints("insets 0, gapx 8");
+                extraMig.setColumnConstraints("[]");
+            }
+            extraMig.setRowConstraints("[34!]");
+            btnExportCsv.getParent().revalidate();
+        }
+
+        if (toolbarRef != null && toolbarRef.getLayout() instanceof MigLayout tbMig) {
+            if (breakpoint == 0) {
+                tbMig.setLayoutConstraints("wrap 1, fillx, insets 8 12 8 12, gapy 6");
+                tbMig.setColumnConstraints("[grow,fill]");
+                tbMig.setRowConstraints("[][34!][][34!][][34!]");
+            } else {
+                tbMig.setLayoutConstraints("wrap 4, fillx, insets 8 12 8 12, gapx 10, gapy 8");
+                tbMig.setColumnConstraints("[][grow,fill]14[][grow,fill]");
+                tbMig.setRowConstraints("[34!][34!]");
+            }
+            toolbarRef.revalidate();
+            toolbarRef.repaint();
+        }
+
+        revalidate();
+        repaint();
     }
 
     @Override
@@ -147,18 +253,36 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         }
     }
 
-    public void showReadOnlyStatus(String statusBayar, boolean layak) {
+    public void setTurnamenOptions(List<PengaturanTurnamen> turnamenList) {
+        PengaturanTurnamen previous = getSelectedFilterTurnamen();
+        cmbFilterTurnamen.removeAllItems();
+        cmbFilterTurnamen.addItem(ALL_TURNAMEN);
+        for (PengaturanTurnamen item : turnamenList) {
+            cmbFilterTurnamen.addItem(item);
+        }
+        if (previous != null) {
+            UiFactory.selectById(cmbFilterTurnamen, previous.getId());
+        }
+    }
+
+   public void showReadOnlyStatus(String statusBayar, boolean layak) {
         String safeStatus = statusBayar != null ? statusBayar : Tim.STATUS_BELUM_LUNAS;
         boolean lunas = Tim.STATUS_LUNAS.equalsIgnoreCase(safeStatus);
+        Color okFg = new Color(0x10B981);
+        Color okBg = new Color(0x064E3B);
+        Color okBorder = new Color(0x059669);
+        Color badFg = new Color(0x10B981);
+        Color badBg = new Color(0x064E3B);
+        Color badBorder = new Color(0x059669);
         if (lunas) {
-            lblStatusBayar.configure(safeStatus, UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+            lblStatusBayar.configure(safeStatus, okFg, okBg, okBorder);
         } else {
-            lblStatusBayar.configure(safeStatus, UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+            lblStatusBayar.configure(safeStatus, badFg, badBg, badBorder);
         }
         if (layak) {
-            lblKelayakan.configure(kelayakanLabel(true), UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+            lblKelayakan.configure(kelayakanLabel(true), okFg, okBg, okBorder);
         } else {
-            lblKelayakan.configure(kelayakanLabel(false), UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+            lblKelayakan.configure(kelayakanLabel(false), badFg, badBg, badBorder);
         }
     }
 
@@ -218,11 +342,24 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         return index >= 0 ? cmbFilterCabang.getItemAt(index) : null;
     }
 
+    public JComboBox<PengaturanTurnamen> getCmbFilterTurnamen() {
+        return cmbFilterTurnamen;
+    }
+
+    public PengaturanTurnamen getSelectedFilterTurnamen() {
+        int index = cmbFilterTurnamen.getSelectedIndex();
+        return index >= 0 ? cmbFilterTurnamen.getItemAt(index) : null;
+    }
+
     public JTextField getTxtCari() {
         return txtCari;
     }
 
     public String getSearchKeyword() {
         return txtCari.getText().trim();
+    }
+
+    public JButton getBtnExportCsv() {
+        return btnExportCsv;
     }
 }

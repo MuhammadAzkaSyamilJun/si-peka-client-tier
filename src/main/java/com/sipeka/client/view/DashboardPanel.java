@@ -1,5 +1,6 @@
 package com.sipeka.client.view;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -28,8 +29,10 @@ import javax.swing.JViewport;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
@@ -59,26 +62,39 @@ public class DashboardPanel extends JPanel {
     private static final int MAX_RECENT_MATCHES = 8;
     private static final String EMPTY_VALUE = "-";
 
-    private static final Color SKY_ACCENT = new Color(0x0284C7);
-    private static final Color SKY_BG = new Color(0xE0F2FE);
-    private static final Color SKY_BORDER = new Color(0xBAE6FD);
-    private static final Color VIOLET_ACCENT = new Color(0x7C3AED);
-    private static final Color VIOLET_BG = new Color(0xF3E8FF);
-    private static final Color VIOLET_BORDER = new Color(0xDDD6FE);
+    private static final Color DARK_BG = new Color(0x0B1120);
+    private static final Color DARK_CARD = new Color(0x111827);
+    private static final Color DARK_SURFACE = new Color(0x161F33);
+    private static final Color DARK_BORDER = new Color(0x1E293B);
+    private static final Color DARK_TEXT = new Color(0xF8FAFC);
+    private static final Color DARK_MUTED = new Color(0x94A3B8);
+    private static final Color DARK_SUBTLE = new Color(0xCBD5E1);
+    private static final Color INDIGO_ACCENT = new Color(0x5B6CFA);
+    private static final Color INDIGO_BG = new Color(0x1E1B4B);
+    private static final Color INDIGO_BORDER = new Color(0x4338CA);
+    private static final Color SKY_ACCENT = new Color(0x06B6D4);
+    private static final Color SKY_BG = new Color(0x083344);
+    private static final Color SKY_BORDER = new Color(0x0E7490);
+    private static final Color VIOLET_ACCENT = new Color(0x8B5CF6);
+    private static final Color VIOLET_BG = new Color(0x2E1065);
+    private static final Color VIOLET_BORDER = new Color(0x6D28D9);
+    private static final Color EMERALD_ACCENT = new Color(0x10B981);
+    private static final Color EMERALD_BG = new Color(0x064E3B);
+    private static final Color EMERALD_BORDER = new Color(0x059669);
 
     private final ReadOnlyTableModel matchTableModel = new ReadOnlyTableModel(MATCH_COLUMNS);
     private final JTable matchTable = new JTable(matchTableModel);
-    private final JLabel lblMatchInfo = UiFactory.createMuted("Klik dua kali baris pertandingan untuk melihat rincian.");
+    private final JLabel lblMatchInfo = createDarkMuted("Klik dua kali baris pertandingan untuk melihat rincian.");
     private final JButton btnRefresh = UiFactory.createSecondaryButton("Muat Ulang");
 
     private final JLabel lblKpiGameVal = createMetricLabel();
-    private final JLabel lblKpiGameSub = createSubMetricLabel(UiTheme.ACCENT);
+    private final JLabel lblKpiGameSub = createSubMetricLabel(INDIGO_ACCENT);
     private final JLabel lblKpiTimVal = createMetricLabel();
     private final JLabel lblKpiTimSub = createSubMetricLabel(SKY_ACCENT);
     private final JLabel lblKpiMatchVal = createMetricLabel();
     private final JLabel lblKpiMatchSub = createSubMetricLabel(VIOLET_ACCENT);
     private final JLabel lblKpiExtraVal = createMetricLabel();
-    private final JLabel lblKpiExtraSub = createSubMetricLabel(UiTheme.SUCCESS);
+    private final JLabel lblKpiExtraSub = createSubMetricLabel(EMERALD_ACCENT);
 
     public DashboardPanel() {
         initializeUI();
@@ -88,7 +104,11 @@ public class DashboardPanel extends JPanel {
 
     private void initializeUI() {
         setLayout(new BorderLayout(0, 0));
-        setOpaque(false);
+        setOpaque(true);
+        setBackground(DARK_BG);
+        btnRefresh.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 10; background: #161F33; foreground: #E2E8F0; hoverBackground: #1E293B; "
+                        + "pressedBackground: #334155; borderColor: #334155; borderWidth: 1; focusWidth: 0; font: bold; margin: 6,14,6,14");
 
         ViewportTrackingPanel content = new ViewportTrackingPanel(new MigLayout(
                 "fill, wrap 1, insets 22 24 22 24, gapy 16",
@@ -252,7 +272,7 @@ public class DashboardPanel extends JPanel {
     // ===== Builder UI =====
 
     private JPanel buildWelcomeCard() {
-        JPanel card = UiFactory.createCard(new MigLayout(
+        JPanel card = createDarkCard(new MigLayout(
                 "fillx, insets 18 22 18 22, gapx 16",
                 "[0::, grow, fill][pref!]",
                 "[center]"));
@@ -261,16 +281,16 @@ public class DashboardPanel extends JPanel {
         textCol.setOpaque(false);
 
         PillLabel seasonBadge = new PillLabel("MUSIM AKTIF • 2026", SwingConstants.LEFT, 3, 10);
-        seasonBadge.configure("MUSIM AKTIF • 2026", UiTheme.ACCENT, UiTheme.ACCENT_TINT, UiTheme.ACCENT_BORDER);
+        seasonBadge.configure("MUSIM AKTIF • 2026", SKY_ACCENT, SKY_BG, SKY_BORDER);
 
         String nama = Session.getNama() != null ? Session.getNama() : "Panitia";
         JLabel greeting = new JLabel("Selamat Datang, " + nama);
         greeting.setFont(UiTheme.FONT_PAGE_TITLE);
-        greeting.setForeground(UiTheme.TEXT_DARK);
+        greeting.setForeground(DARK_TEXT);
 
         JLabel desc = new JLabel("Polindra Esports League S1 (MLBB) & Polindra Valorant Cup 2026 — Format Liga & Playoffs");
         desc.setFont(UiTheme.FONT_BODY);
-        desc.setForeground(UiTheme.TEXT_MUTED);
+        desc.setForeground(DARK_MUTED);
 
         textCol.add(seasonBadge, "w pref!");
         textCol.add(greeting);
@@ -289,7 +309,7 @@ public class DashboardPanel extends JPanel {
         kpis.setOpaque(false);
 
         kpis.add(createKpiCard("Cabang Game", "GM", lblKpiGameVal, lblKpiGameSub,
-                UiTheme.ACCENT, UiTheme.ACCENT_TINT, UiTheme.ACCENT_BORDER));
+                INDIGO_ACCENT, INDIGO_BG, INDIGO_BORDER));
         kpis.add(createKpiCard("Tim Terdaftar", "TM", lblKpiTimVal, lblKpiTimSub,
                 SKY_ACCENT, SKY_BG, SKY_BORDER));
         kpis.add(createKpiCard("Pertandingan", "VS", lblKpiMatchVal, lblKpiMatchSub,
@@ -298,13 +318,13 @@ public class DashboardPanel extends JPanel {
         String extraTitle = Session.hasAksesKas() ? "Saldo Kas Internal" : "Fase Aktif";
         String extraTag = Session.hasAksesKas() ? "RP" : "FS";
         kpis.add(createKpiCard(extraTitle, extraTag, lblKpiExtraVal, lblKpiExtraSub,
-                UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER));
+                EMERALD_ACCENT, EMERALD_BG, EMERALD_BORDER));
         return kpis;
     }
 
     private JPanel createKpiCard(String title, String badgeCode, JLabel lblValue, JLabel lblSubtitle,
                                  Color accent, Color badgeBg, Color badgeBorder) {
-        JPanel card = UiFactory.createCard(new MigLayout(
+        JPanel card = createDarkCard(new MigLayout(
                 "fillx, wrap 1, insets 0, gap 0",
                 "[0::, grow, fill]"));
 
@@ -320,7 +340,7 @@ public class DashboardPanel extends JPanel {
         headRow.setOpaque(false);
         JLabel lblTitle = new JLabel(title);
         lblTitle.setFont(UiTheme.FONT_SMALL_BOLD);
-        lblTitle.setForeground(UiTheme.TEXT_MUTED);
+        lblTitle.setForeground(DARK_MUTED);
 
         PillLabel iconBadge = new PillLabel(badgeCode, SwingConstants.CENTER, 0, 0);
         iconBadge.setArc(10);
@@ -339,32 +359,75 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildMatchCard() {
-        JPanel card = UiFactory.createCard(new MigLayout(
+        JPanel card = createDarkCard(new MigLayout(
                 "fill, wrap 1, insets 18 22 16 22, gapy 12",
                 "[0::, grow, fill]",
                 "[][180::, grow, fill][]"));
 
         JPanel titleRow = new JPanel(new MigLayout("fillx, insets 0, gapx 12", "[0::, grow, fill][pref!]", "[center]"));
         titleRow.setOpaque(false);
-        titleRow.add(UiFactory.createTitle("Jadwal & Hasil Pertandingan Terbaru"));
+        JLabel lblMatchTitle = UiFactory.createTitle("Jadwal & Hasil Pertandingan Terbaru");
+        lblMatchTitle.setForeground(DARK_TEXT);
+        titleRow.add(lblMatchTitle);
         PillLabel tableBadge = new PillLabel("Ringkasan Match", SwingConstants.CENTER, 4, 10);
-        tableBadge.configure("Ringkasan Match", UiTheme.TEXT_SUBTLE, UiTheme.SURFACE_MUTED, UiTheme.BORDER);
+        tableBadge.configure("Ringkasan Match", DARK_SUBTLE, DARK_SURFACE, DARK_BORDER);
         titleRow.add(tableBadge);
 
         matchTable.setAutoCreateRowSorter(true);
         UiFactory.styleTable(matchTable);
-        matchTable.getColumnModel().getColumn(STATUS_COLUMN).setCellRenderer(new StatusCellRenderer());
+        matchTable.setBackground(DARK_CARD);
+        matchTable.setForeground(DARK_TEXT);
+        matchTable.setGridColor(DARK_BORDER);
+        matchTable.setSelectionBackground(DARK_BORDER);
+        matchTable.setSelectionForeground(DARK_TEXT);
+        matchTable.getTableHeader().setBackground(DARK_SURFACE);
+        matchTable.getTableHeader().setForeground(DARK_SUBTLE);
+        DefaultTableCellRenderer darkCellRenderer = new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
+                setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+                setForeground(DARK_TEXT);
+                setBackground(isSelected ? DARK_BORDER : DARK_CARD);
+                return this;
+            }
+        };
+        matchTable.setDefaultRenderer(Object.class, darkCellRenderer);
+        matchTable.setDefaultRenderer(Number.class, darkCellRenderer);
+        matchTable.setDefaultRenderer(Integer.class, darkCellRenderer);
+        matchTable.getColumnModel().getColumn(STATUS_COLUMN).setCellRenderer(darkCellRenderer);
+
+        JScrollPane tableScroll = UiFactory.createTableScrollPane(matchTable);
+        tableScroll.setBorder(BorderFactory.createLineBorder(DARK_BORDER));
+        tableScroll.getViewport().setBackground(DARK_CARD);
 
         card.add(titleRow);
-        card.add(UiFactory.createTableScrollPane(matchTable), "grow, push");
+        card.add(tableScroll, "grow, push");
         card.add(lblMatchInfo);
         return card;
+    }
+
+    private static JPanel createDarkCard(LayoutManager layout) {
+        JPanel card = new JPanel(layout);
+        card.setBackground(DARK_CARD);
+        card.putClientProperty(FlatClientProperties.STYLE, "arc: 14; background: #111827; border: 1,1,1,1,#1E293B,1,14");
+        return card;
+    }
+
+    private static JLabel createDarkMuted(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(UiTheme.FONT_SMALL);
+        label.setForeground(DARK_MUTED);
+        return label;
     }
 
     private static JLabel createMetricLabel() {
         JLabel label = new JLabel(EMPTY_VALUE);
         label.setFont(UiTheme.FONT_METRIC);
-        label.setForeground(UiTheme.TEXT_DARK);
+        label.setForeground(DARK_TEXT);
         return label;
     }
 

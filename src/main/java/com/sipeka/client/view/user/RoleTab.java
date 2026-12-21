@@ -1,12 +1,17 @@
 package com.sipeka.client.view.user;
 
 import com.sipeka.client.model.Role;
+import com.sipeka.client.view.UserManagementPanel;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.UiFactory;
+import net.miginfocom.swing.MigLayout;
 
 import javax.swing.JCheckBox;
 import javax.swing.JTextField;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 
 /**
  * View Tab "Role & Hak Akses" (MVC): hanya menyusun komponen UI dan menyediakan
@@ -15,9 +20,13 @@ import javax.swing.JTextField;
 public final class RoleTab extends AbstractCrudTab<Role> {
     private static final long serialVersionUID = 1L;
 
+    private static final int COMPACT_MAX_WIDTH = 640;
+    private static final int MEDIUM_MAX_WIDTH = 1024;
     private static final String[] COLUMNS = {"ID", "Nama Role", "Akses Kas Internal", "Deskripsi"};
     private static final int COL_AKSES_KAS = 2;
 
+    private FormPanel formPanel;
+    private int currentBreakpoint = -1;
     private final JTextField txtNamaRole = UiFactory.createTextField("Contoh: Bendahara");
     private final JCheckBox chkAksesKas = new JCheckBox("Izinkan akses ke menu Transaksi & Kas");
     private final JTextField txtDeskripsi = UiFactory.createTextField("Keterangan singkat wewenang peran (opsional)");
@@ -30,8 +39,58 @@ public final class RoleTab extends AbstractCrudTab<Role> {
     }
 
     @Override
+    protected void initializeUI() {
+        super.initializeUI();
+        UserManagementPanel.applyDarkCrudTab(this, statusColumns());
+        for (ComponentListener listener : getComponentListeners()) {
+            removeComponentListener(listener);
+        }
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                applyResponsiveLayout(getWidth());
+            }
+        });
+    }
+
+    @Override
     protected FormPanel createFormPanel() {
-        return new FormPanel(2);
+        this.formPanel = new FormPanel(3);
+        return this.formPanel;
+    }
+
+    private void applyResponsiveLayout(int width) {
+        if (width <= 0 || formPanel == null) {
+            return;
+        }
+        int breakpoint = width <= COMPACT_MAX_WIDTH ? 0 : (width <= MEDIUM_MAX_WIDTH ? 1 : 2);
+        if (breakpoint == currentBreakpoint) {
+            return;
+        }
+        currentBreakpoint = breakpoint;
+
+        int cols = switch (breakpoint) {
+            case 0 -> 1;
+            case 1 -> 2;
+            default -> 3;
+        };
+        formPanel.setColumns(cols);
+
+        if (getButtonBar().getLayout() instanceof MigLayout mig) {
+            if (breakpoint == 0) {
+                mig.setLayoutConstraints("wrap 2, fillx, insets 2 0 4 0, gap 8, hidemode 3");
+                mig.setColumnConstraints("[grow,fill][grow,fill]");
+                mig.setRowConstraints("[34!][34!][34!]");
+            } else {
+                mig.setLayoutConstraints("fillx, insets 2 0 4 0, gapx 8, hidemode 3");
+                mig.setColumnConstraints("[][][]push[][][]");
+                mig.setRowConstraints("[34!]");
+            }
+            getButtonBar().revalidate();
+            getButtonBar().repaint();
+        }
+        revalidate();
+        repaint();
     }
 
     @Override
