@@ -54,7 +54,11 @@ public final class RealtimeClient {
                 @Override
                 public void onOpen(ServerHandshake handshake) {
                     notifyStatus(true);
-                    send("ping");
+                    try {
+                        send("ping");
+                    } catch (Exception ex) {
+                        LOGGER.log(Level.FINE, "Gagal mengirim ping WebSocket: {0}", ex.getMessage());
+                    }
                 }
 
                 @Override
@@ -67,8 +71,8 @@ public final class RealtimeClient {
                                 SwingUtilities.invokeLater(() -> onEvent.accept(evt));
                             }
                         }
-                    } catch (Exception ignored) {
-                        // Abaikan pesan non-JSON
+                    } catch (Exception ex) {
+                        LOGGER.log(Level.FINE, "Pesan WebSocket non-JSON diabaikan: {0}", ex.getMessage());
                     }
                 }
 
@@ -95,8 +99,8 @@ public final class RealtimeClient {
         if (client != null) {
             try {
                 client.close();
-            } catch (Exception ignored) {
-                // Abaikan error saat shutdown
+            } catch (Exception ex) {
+                LOGGER.log(Level.FINE, "Error saat menutup WebSocket: {0}", ex.getMessage());
             }
             client = null;
         }

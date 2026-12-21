@@ -21,8 +21,10 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -96,7 +98,7 @@ public class MainFrame extends JFrame {
 
     private JPanel buildRightArea() {
         JPanel right = new JPanel(new BorderLayout(0, 0));
-        right.setBackground(UiTheme.BG_LIGHT);
+        right.setBackground(new Color(0x0B1120));
         contentPanel.setOpaque(false);
         contentPanel.setMinimumSize(new Dimension(0, 0));
         registerModules();
@@ -110,10 +112,12 @@ public class MainFrame extends JFrame {
                 "fill, insets 0 24 0 24, gapx 14",
                 "[0::, grow, fill][pref!][pref!]",
                 "[center]"));
-        header.setBackground(UiTheme.CARD_BG);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER));
+        header.setBackground(new Color(0x111827));
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x1E293B)));
         header.setPreferredSize(new Dimension(0, HEADER_HEIGHT));
 
+        lblTitle.setForeground(new Color(0xF8FAFC));
+        lblBreadcrumb.setForeground(new Color(0x94A3B8));
         JPanel titleStack = new JPanel(new MigLayout("wrap 1, insets 0, gapy 1", "[0::, grow, fill]"));
         titleStack.setOpaque(false);
         titleStack.add(lblTitle);
@@ -131,21 +135,21 @@ public class MainFrame extends JFrame {
 
         JPanel chip = new JPanel(new MigLayout("insets 4 4 4 12, gapx 10", "[32!][pref!]", "[center]"));
         chip.setOpaque(false);
-        chip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UiTheme.BORDER));
+        chip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(0x1E293B)));
 
         String initials = extractInitials(nama);
         PillLabel avatar = new PillLabel(initials, SwingConstants.CENTER, 0, 0);
         avatar.setArc(999);
-        avatar.configure(initials, UiTheme.ACCENT, UiTheme.ACCENT_TINT, UiTheme.ACCENT_BORDER);
+        avatar.configure(initials, Color.WHITE, new Color(0x5B6CFA), new Color(0x5B6CFA));
 
         JPanel info = new JPanel(new MigLayout("wrap 1, insets 0, gapy 0"));
         info.setOpaque(false);
         JLabel lblNama = new JLabel(nama);
         lblNama.setFont(UiTheme.FONT_BODY_BOLD);
-        lblNama.setForeground(UiTheme.TEXT_DARK);
+        lblNama.setForeground(new Color(0xF8FAFC));
         JLabel lblRole = new JLabel(role);
         lblRole.setFont(UiTheme.FONT_SMALL);
-        lblRole.setForeground(UiTheme.TEXT_MUTED);
+        lblRole.setForeground(new Color(0x94A3B8));
         info.add(lblNama);
         info.add(lblRole);
 
@@ -213,7 +217,8 @@ public class MainFrame extends JFrame {
 
     private void updateServerStatus() {
         String baseUrl = ApiClient.getInstance().getBaseUrl();
-        lblServerStatus.configure("● Memeriksa...", UiTheme.TEXT_MUTED, UiTheme.SURFACE_MUTED, UiTheme.BORDER);
+        lblServerStatus.configure("● Memeriksa...",
+                new Color(0x94A3B8), new Color(0x161F33), new Color(0x1E293B));
         lblServerStatus.setToolTipText("Memeriksa koneksi ke " + baseUrl);
         lblServerStatus.revalidate();
 
@@ -221,17 +226,17 @@ public class MainFrame extends JFrame {
                 ignored -> {
                     if (Session.isOfflineMode()) {
                         lblServerStatus.configure("● Online (Demo)",
-                                UiTheme.WARNING_HOVER, UiTheme.WARNING_BG, UiTheme.WARNING_BORDER);
+                                new Color(0xFBBF24), new Color(0x451A03), new Color(0xB45309));
                     } else {
                         lblServerStatus.configure("● Online",
-                                UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+                                new Color(0x10B981), new Color(0x064E3B), new Color(0x059669));
                     }
                     lblServerStatus.setToolTipText("Terhubung ke " + baseUrl);
                     lblServerStatus.revalidate();
                 },
                 error -> {
                     lblServerStatus.configure("● Offline",
-                            UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+                            new Color(0xEF4444), new Color(0x450A0A), new Color(0x991B1B));
                     lblServerStatus.setToolTipText(ErrorHandler.describe(error));
                     lblServerStatus.revalidate();
                 });
@@ -243,13 +248,17 @@ public class MainFrame extends JFrame {
     }
 
     private void updateRealtimeBadge(boolean connected) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> updateRealtimeBadge(connected));
+            return;
+        }
         if (connected) {
             lblServerStatus.configure("● Online",
-                    UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+                    new Color(0x10B981), new Color(0x064E3B), new Color(0x059669));
             lblServerStatus.setToolTipText("WebSocket Realtime aktif & terhubung");
         } else {
             lblServerStatus.configure("● Offline",
-                    UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+                    new Color(0xEF4444), new Color(0x450A0A), new Color(0x991B1B));
             lblServerStatus.setToolTipText("WebSocket Realtime terputus / tidak aktif");
         }
         lblServerStatus.revalidate();
@@ -264,6 +273,13 @@ public class MainFrame extends JFrame {
     }
 
     private void handleRealtimeEvent(String event) {
+        if (event == null || event.isBlank()) {
+            return;
+        }
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> handleRealtimeEvent(event));
+            return;
+        }
         if (event.startsWith("role:") || event.startsWith("user:")) {
             if (userManagementPanel != null) {
                 userManagementPanel.refreshAll();
