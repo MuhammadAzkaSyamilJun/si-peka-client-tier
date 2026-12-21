@@ -10,9 +10,12 @@ import com.sipeka.client.util.Session;
 import com.sipeka.client.view.ReportPanel;
 import com.sipeka.client.worker.ApiWorker;
 
-import javax.swing.JTable;
+import javax.swing.*;
 import javax.swing.RowFilter;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.TableModel;
+import java.awt.*;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -75,13 +78,13 @@ public final class ReportController {
             view.getBtnTerapkanFilter().addActionListener(e -> handleTerapkanFilter());
             view.getBtnResetFilter().addActionListener(e -> handleResetFilter());
             view.getBtnExportArusPdf().addActionListener(e ->
-                    PdfExporter.exportTable(view, view.getArusKasTable(), "Laporan Arus Kas"));
+                    handleExportPdf(view, view.getArusKasTable(), "Laporan Arus Kas"));
             view.getArusKasTable().getRowSorter().addRowSorterListener(e -> refreshArusSummaryFromTable());
         }
 
         view.getCbTurnamen().addActionListener(e -> renderKompetisi(view.getSelectedTurnamen()));
         view.getBtnExportKompetisiPdf().addActionListener(e ->
-                PdfExporter.exportTable(view, view.getKlasemenTable(),
+                handleExportPdf(view, view.getKlasemenTable(),
                         "Laporan Kompetisi - " + view.getSelectedTurnamen()));
     }
 
@@ -395,6 +398,43 @@ public final class ReportController {
         view.setKlasemenRows(rows);
         String pemuncak = rows.isEmpty() ? "-" : rows.get(0)[1] + " (" + rows.get(0)[9] + " poin)";
         view.updateKompetisiStats(rows.size() + " Tim", totalMatch + " Match", totalGame + " Game", pemuncak);
+    }
+
+    // ===== Dialog "Simpan Laporan PDF" — JFileChooser standar (tidak rusak) =====
+
+    private void handleExportPdf(Component parent, JTable table, String title) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Simpan Laporan PDF");
+        chooser.setSelectedFile(new File(sanitizeFileName(title) + ".pdf"));
+        chooser.setFileFilter(new FileNameExtensionFilter("PDF Document (*.pdf)", "pdf"));
+
+        int result = chooser.showSaveDialog(parent);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        File file = chooser.getSelectedFile();
+        try {
+            PdfExporter.export(table, title, file);
+            JOptionPane.showMessageDialog(parent,
+                    "Laporan berhasil diekspor ke:\n" + file.getAbsolutePath(),
+                    "Ekspor PDF", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(parent,
+                    "Gagal mengekspor PDF: " + e.getMessage(),
+                    "Ekspor PDF", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static String sanitizeFileName(String name) {
+        StringBuilder sb = new StringBuilder();
+        for (char ch : name.toCharArray()) {
+            if (Character.isLetterOrDigit(ch) || ch == ' ' || ch == '-' || ch == '_') {
+                sb.append(ch);
+            } else {
+                sb.append('_');
+            }
+        }
+        return sb.toString().trim();
     }
 
     private static String safeTrim(String s) {
