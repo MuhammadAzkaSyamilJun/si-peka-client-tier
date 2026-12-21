@@ -37,19 +37,19 @@ public class SidebarPanel extends JPanel {
     private static final String ROW_CONSTRAINTS = "[]16[]8[]push[]10[]";
 
     private static final String MENU_INACTIVE_STYLE =
-            "arc: 10; margin: 10,14,10,14; background: #0F172A; foreground: #94A3B8; "
-                    + "hoverBackground: #1E293B; pressedBackground: #334155; "
+            "arc: 12; margin: 10,14,10,14; background: #0B0A14; foreground: #94A3B8; "
+                    + "hoverBackground: #1A172B; pressedBackground: #26213E; "
                     + "borderWidth: 0; focusWidth: 0";
 
     private static final String MENU_ACTIVE_STYLE =
-            "arc: 10; margin: 10,14,10,14; background: #2563EB; foreground: #FFFFFF; "
-                    + "hoverBackground: #1D4ED8; pressedBackground: #1E40AF; "
-                    + "borderWidth: 0; focusWidth: 0; font: bold";
+            "arc: 12; margin: 10,14,10,14; background: #7C3AED; foreground: #FFFFFF; "
+                    + "hoverBackground: #6D28D9; pressedBackground: #5B21B6; "
+                    + "borderColor: #8B5CF6; borderWidth: 1; focusWidth: 0; font: bold";
 
     private static final String LOGOUT_STYLE =
-            "arc: 10; margin: 9,14,9,14; background: #0F172A; foreground: #FCA5A5; "
+            "arc: 12; margin: 9,14,9,14; background: #0B0A14; foreground: #FCA5A5; "
                     + "hoverBackground: #450A0A; pressedBackground: #7F1D1D; "
-                    + "borderColor: #334155; borderWidth: 1; focusWidth: 0";
+                    + "borderColor: #26213E; borderWidth: 1; focusWidth: 0";
 
     private final Map<AppMenu, JButton> menuButtons = new EnumMap<>(AppMenu.class);
     private final JButton btnLogout = new JButton("Keluar dari Akun", NavIcons.logout());
@@ -65,8 +65,8 @@ public class SidebarPanel extends JPanel {
 
     private void initializeUI() {
         setLayout(new MigLayout(LAYOUT_CONSTRAINTS, COLUMN_CONSTRAINTS, ROW_CONSTRAINTS));
-        setBackground(UiTheme.SIDEBAR_BG);
-        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UiTheme.SIDEBAR_CARD));
+        setBackground(new Color(0x0B0A14));
+        setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, new Color(0x26213E)));
         setPreferredSize(new Dimension(SIDEBAR_WIDTH, 0));
 
         add(buildBrandHeader());
@@ -96,12 +96,12 @@ public class SidebarPanel extends JPanel {
     private JPanel buildBrandHeader() {
         JPanel brand = new JPanel(new MigLayout("insets 0 4 14 4, gapx 12", "[38!][0::, grow, fill]", "[center]"));
         brand.setOpaque(false);
-        brand.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.SIDEBAR_CARD));
+        brand.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x26213E)));
 
         PillLabel iconBadge = new PillLabel("SP", SwingConstants.CENTER, 0, 0);
         iconBadge.setArc(12);
         iconBadge.setFont(UiTheme.FONT_SUBTITLE);
-        iconBadge.configure("SP", Color.WHITE, UiTheme.ACCENT, UiTheme.ACCENT);
+        iconBadge.configure("SP", Color.WHITE, new Color(0x7C3AED), new Color(0x8B5CF6));
 
         JPanel textStack = new JPanel(new MigLayout("wrap 1, insets 0, gapy 1", "[0::, grow, fill]"));
         textStack.setOpaque(false);
@@ -110,7 +110,7 @@ public class SidebarPanel extends JPanel {
         appTitle.setForeground(Color.WHITE);
         JLabel appSubtitle = new JLabel("Esports & Kas Manager");
         appSubtitle.setFont(UiTheme.FONT_SMALL);
-        appSubtitle.setForeground(UiTheme.ACCENT_SOFT);
+        appSubtitle.setForeground(new Color(0xA78BFA));
         textStack.add(appTitle);
         textStack.add(appSubtitle);
 
@@ -141,8 +141,8 @@ public class SidebarPanel extends JPanel {
 
     private JPanel buildUserBadge() {
         JPanel badge = new JPanel(new MigLayout("wrap 1, insets 12 14 12 14, gapy 3", COLUMN_CONSTRAINTS));
-        badge.setBackground(UiTheme.SIDEBAR_CARD);
-        badge.putClientProperty(FlatClientProperties.STYLE, "arc: 12; border: 1,1,1,1,#334155,1,12");
+        badge.setBackground(new Color(0x131120));
+        badge.putClientProperty(FlatClientProperties.STYLE, "arc: 12; background: #131120; border: 1,1,1,1,#26213E,1,12");
 
         String nama = Session.getNama() != null ? Session.getNama() : "Pengguna";
         String role = (Session.getRole() != null ? Session.getRole() : "-")

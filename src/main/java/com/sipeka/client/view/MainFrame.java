@@ -98,7 +98,7 @@ public class MainFrame extends JFrame {
 
     private JPanel buildRightArea() {
         JPanel right = new JPanel(new BorderLayout(0, 0));
-        right.setBackground(new Color(0x0B1120));
+        right.setBackground(new Color(0x0B0A14));
         contentPanel.setOpaque(false);
         contentPanel.setMinimumSize(new Dimension(0, 0));
         registerModules();
@@ -112,8 +112,8 @@ public class MainFrame extends JFrame {
                 "fill, insets 0 24 0 24, gapx 14",
                 "[0::, grow, fill][pref!][pref!]",
                 "[center]"));
-        header.setBackground(new Color(0x111827));
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x1E293B)));
+        header.setBackground(new Color(0x131120));
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x26213E)));
         header.setPreferredSize(new Dimension(0, HEADER_HEIGHT));
 
         lblTitle.setForeground(new Color(0xF8FAFC));
@@ -135,12 +135,12 @@ public class MainFrame extends JFrame {
 
         JPanel chip = new JPanel(new MigLayout("insets 4 4 4 12, gapx 10", "[32!][pref!]", "[center]"));
         chip.setOpaque(false);
-        chip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(0x1E293B)));
+        chip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(0x26213E)));
 
         String initials = extractInitials(nama);
         PillLabel avatar = new PillLabel(initials, SwingConstants.CENTER, 0, 0);
         avatar.setArc(999);
-        avatar.configure(initials, Color.WHITE, new Color(0x5B6CFA), new Color(0x5B6CFA));
+        avatar.configure(initials, Color.WHITE, new Color(0x7C3AED), new Color(0x8B5CF6));
 
         JPanel info = new JPanel(new MigLayout("wrap 1, insets 0, gapy 0"));
         info.setOpaque(false);

@@ -47,15 +47,15 @@ public class MasterDataPanel extends JPanel {
     private void initializeUI() {
         setLayout(new MigLayout("fill, insets 16 24 20 24", "[grow,fill]", "[grow,fill]"));
         setOpaque(true);
-        setBackground(new Color(0x0B1120));
+        setBackground(new Color(0x0B0A14));
         tabs.setOpaque(true);
-        tabs.setBackground(new Color(0x1E293B));
+        tabs.setBackground(new Color(0x131120));
         tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
                 FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
         tabs.putClientProperty(FlatClientProperties.STYLE,
-                "tabHeight: 40; tabSelectionHeight: 3; background: #1E293B; foreground: #94A3B8; "
-                        + "selectedBackground: #161F33; selectedForeground: #F8FAFC; "
-                        + "underlineColor: #5B6CFA; inactiveUnderlineColor: #1E293B; hoverColor: #161F33");
+                "tabHeight: 40; tabSelectionHeight: 3; background: #131120; foreground: #94A3B8; "
+                        + "selectedBackground: #1A172B; selectedForeground: #F8FAFC; "
+                        + "underlineColor: #7C3AED; inactiveUnderlineColor: #26213E; hoverColor: #1A172B");
         tabs.addTab("Cabang Game", cabangGameTab);
         tabs.addTab("Data Tim", timTab);
         tabs.addTab("Data Pemain (Roster)", pemainTab);

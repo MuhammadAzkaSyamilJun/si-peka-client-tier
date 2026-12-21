@@ -65,15 +65,15 @@ public class UserManagementPanel extends JPanel {
     private void initializeUI() {
         setLayout(new MigLayout("fill, insets 16 24 20 24", "[grow,fill]", "[grow,fill]"));
         setOpaque(true);
-        setBackground(new Color(0x0B1120));
+        setBackground(new Color(0x0B0A14));
         tabs.setOpaque(true);
-        tabs.setBackground(new Color(0x1E293B));
+        tabs.setBackground(new Color(0x131120));
         tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
                 FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
         tabs.putClientProperty(FlatClientProperties.STYLE,
-                "tabHeight: 40; tabSelectionHeight: 3; background: #1E293B; foreground: #94A3B8; "
-                        + "selectedBackground: #161F33; selectedForeground: #F8FAFC; "
-                        + "underlineColor: #5B6CFA; inactiveUnderlineColor: #1E293B; hoverColor: #161F33");
+                "tabHeight: 40; tabSelectionHeight: 3; background: #131120; foreground: #94A3B8; "
+                        + "selectedBackground: #1A172B; selectedForeground: #F8FAFC; "
+                        + "underlineColor: #7C3AED; inactiveUnderlineColor: #26213E; hoverColor: #1A172B");
         tabs.addTab("Role & Hak Akses", roleTab);
         tabs.addTab("Data User", userTab);
         add(tabs);
@@ -145,13 +145,13 @@ public class UserManagementPanel extends JPanel {
         return userController;
     }
 
-    // ===== Helper Styling Dark Esports Navy Lokal (Hanya Modul Nana) =====
+    // ===== Helper Styling Dark PixelVault Lokal (Hanya Modul Nana) =====
 
     public static void applyDarkCrudTab(AbstractCrudTab<?> tab, int... statusColumns) {
-        Color darkBg = new Color(0x0B1120);
-        Color darkCard = new Color(0x111827);
-        Color darkSurface = new Color(0x161F33);
-        Color darkBorder = new Color(0x1E293B);
+        Color darkBg = new Color(0x0B0A14);
+        Color darkCard = new Color(0x131120);
+        Color darkSurface = new Color(0x1A172B);
+        Color darkBorder = new Color(0x26213E);
         Color darkText = new Color(0xF8FAFC);
         Color darkSubtle = new Color(0xCBD5E1);
         Color darkMuted = new Color(0x94A3B8);
@@ -164,13 +164,14 @@ public class UserManagementPanel extends JPanel {
             outerScroll.setBackground(darkBg);
             outerScroll.getViewport().setOpaque(true);
             outerScroll.getViewport().setBackground(darkBg);
+            styleDarkScrollBars(outerScroll);
             if (outerScroll.getViewport().getView() instanceof Container wrapper) {
                 wrapper.setBackground(darkBg);
                 for (Component child : wrapper.getComponents()) {
                     if (child instanceof JPanel card) {
                         card.setBackground(darkCard);
                         card.putClientProperty(FlatClientProperties.STYLE,
-                                "arc: 14; background: #111827; border: 1,1,1,1,#1E293B,1,14");
+                                "arc: 12; background: #131120; border: 1,1,1,1,#26213E,1,12");
                         styleCardChildren(card, darkSurface, darkBorder, darkText, darkSubtle, darkMuted);
                     }
                 }
@@ -190,7 +191,8 @@ public class UserManagementPanel extends JPanel {
                 sep.setForeground(darkBorder);
             } else if (comp instanceof JScrollPane scroll) {
                 scroll.setBorder(BorderFactory.createLineBorder(darkBorder));
-                scroll.getViewport().setBackground(new Color(0x111827));
+                scroll.getViewport().setBackground(new Color(0x131120));
+                styleDarkScrollBars(scroll);
             } else if (comp instanceof JLabel lbl) {
                 lbl.setForeground(darkMuted);
             } else if (comp instanceof JPanel panel && !(comp instanceof CrudButtonBar)) {
@@ -201,7 +203,7 @@ public class UserManagementPanel extends JPanel {
                 } else {
                     panel.setBackground(darkSurface);
                     panel.putClientProperty(FlatClientProperties.STYLE,
-                            "arc: 10; background: #161F33; border: 1,1,1,1,#1E293B,1,10");
+                            "arc: 12; background: #1A172B; border: 1,1,1,1,#26213E,1,12");
                     styleFormTree(panel, darkSubtle, darkText);
                 }
             }
@@ -209,9 +211,9 @@ public class UserManagementPanel extends JPanel {
     }
 
     private static void styleFormTree(Container container, Color labelFg, Color inputFg) {
-        String inputStyle = "arc: 10; background: #161F33; foreground: #F8FAFC; borderColor: #1E293B; focusedBorderColor: #5B6CFA";
-        String comboStyle = "arc: 10; background: #1E293B; foreground: #F8FAFC; borderColor: #334155; focusedBorderColor: #5B6CFA; "
-                + "buttonBackground: #1E293B; buttonEditableBackground: #1E293B; buttonArrowColor: #94A3B8; buttonSeparatorColor: #334155";
+        String inputStyle = "arc: 12; background: #1A172B; foreground: #F8FAFC; borderColor: #26213E; focusedBorderColor: #7C3AED";
+        String comboStyle = "arc: 12; background: #1A172B; foreground: #F8FAFC; borderColor: #26213E; focusedBorderColor: #7C3AED; "
+                + "buttonBackground: #1A172B; buttonEditableBackground: #1A172B; buttonArrowColor: #94A3B8; buttonSeparatorColor: #26213E";
         for (Component comp : container.getComponents()) {
             if (comp instanceof JLabel lbl) {
                 lbl.setForeground(labelFg);
@@ -221,15 +223,15 @@ public class UserManagementPanel extends JPanel {
             } else if (comp instanceof JPasswordField || comp instanceof JTextField) {
                 ((javax.swing.JComponent) comp).putClientProperty(FlatClientProperties.STYLE, inputStyle);
                 comp.setForeground(inputFg);
-                comp.setBackground(new Color(0x161F33));
+                comp.setBackground(new Color(0x1A172B));
             } else if (comp instanceof JComboBox<?>) {
                 ((javax.swing.JComponent) comp).putClientProperty(FlatClientProperties.STYLE, comboStyle);
                 comp.setForeground(inputFg);
-                comp.setBackground(new Color(0x1E293B));
+                comp.setBackground(new Color(0x1A172B));
             } else if (comp instanceof JSpinner) {
                 ((javax.swing.JComponent) comp).putClientProperty(FlatClientProperties.STYLE, inputStyle);
                 comp.setForeground(inputFg);
-                comp.setBackground(new Color(0x161F33));
+                comp.setBackground(new Color(0x1A172B));
             } else if (comp instanceof Container nested) {
                 styleFormTree(nested, labelFg, inputFg);
             }
@@ -237,20 +239,20 @@ public class UserManagementPanel extends JPanel {
     }
 
     private static void styleButtonBar(CrudButtonBar bar) {
-        String primaryStyle = "arc: 10; background: #5B6CFA; foreground: #FFFFFF; hoverBackground: #4F46E5; "
-                + "pressedBackground: #4338CA; disabledBackground: #1E293B; disabledText: #64748B; "
+        String primaryStyle = "arc: 12; background: #7C3AED; foreground: #F8FAFC; hoverBackground: #6D28D9; "
+                + "pressedBackground: #5B21B6; disabledBackground: #1A172B; disabledText: #64748B; "
                 + "borderWidth: 0; focusWidth: 0; font: bold; margin: 6,14,6,14";
-        String warningStyle = "arc: 10; background: #F59E0B; foreground: #0B1120; hoverBackground: #D97706; "
-                + "pressedBackground: #B45309; disabledBackground: #1E293B; disabledText: #64748B; "
+        String warningStyle = "arc: 12; background: #F59E0B; foreground: #0B0A14; hoverBackground: #D97706; "
+                + "pressedBackground: #B45309; disabledBackground: #1A172B; disabledText: #64748B; "
                 + "borderWidth: 0; focusWidth: 0; font: bold; margin: 6,14,6,14";
-        String dangerStyle = "arc: 10; background: #EF4444; foreground: #FFFFFF; hoverBackground: #DC2626; "
-                + "pressedBackground: #B91C1C; disabledBackground: #1E293B; disabledText: #64748B; "
+        String dangerStyle = "arc: 12; background: #EF4444; foreground: #F8FAFC; hoverBackground: #DC2626; "
+                + "pressedBackground: #B91C1C; disabledBackground: #1A172B; disabledText: #64748B; "
                 + "borderWidth: 0; focusWidth: 0; font: bold; margin: 6,14,6,14";
-        String utilStyle = "arc: 10; background: #334155; foreground: #F8FAFC; hoverBackground: #475569; "
-                + "pressedBackground: #1E293B; borderColor: #475569; disabledBackground: #1E293B; "
+        String utilStyle = "arc: 12; background: #1A172B; foreground: #F8FAFC; hoverBackground: #26213E; "
+                + "pressedBackground: #131120; borderColor: #26213E; disabledBackground: #1A172B; "
                 + "disabledText: #64748B; borderWidth: 1; focusWidth: 0; font: bold; margin: 6,14,6,14";
-        String successStyle = "arc: 10; background: #10B981; foreground: #0B1120; hoverBackground: #059669; "
-                + "pressedBackground: #047857; disabledBackground: #1E293B; disabledText: #64748B; "
+        String successStyle = "arc: 12; background: #10B981; foreground: #0B0A14; hoverBackground: #059669; "
+                + "pressedBackground: #047857; disabledBackground: #1A172B; disabledText: #64748B; "
                 + "borderWidth: 0; focusWidth: 0; font: bold; margin: 6,14,6,14";
 
         bar.getBtnSimpan().putClientProperty(FlatClientProperties.STYLE, primaryStyle);
@@ -279,13 +281,33 @@ public class UserManagementPanel extends JPanel {
 
     private static void styleDarkTable(JTable table, Color darkCard, Color darkSurface, Color darkBorder,
                                        Color darkText, Color darkSubtle, Color darkMuted, int... statusColumns) {
+        Color selectionBg = new Color(0x7C3AED);
         table.setBackground(darkCard);
         table.setForeground(darkText);
+        table.setShowVerticalLines(false);
+        table.setShowHorizontalLines(true);
         table.setGridColor(darkBorder);
-        table.setSelectionBackground(darkBorder);
+        table.setSelectionBackground(selectionBg);
         table.setSelectionForeground(darkText);
         table.getTableHeader().setBackground(darkSurface);
         table.getTableHeader().setForeground(darkSubtle);
+        table.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, darkBorder));
+        table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(t, value, false, false, row, column);
+                setBackground(darkSurface);
+                setForeground(darkSubtle);
+                setFont(UiTheme.FONT_SMALL_BOLD);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, darkBorder),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                return this;
+            }
+        });
 
         DefaultTableCellRenderer darkCell = new DefaultTableCellRenderer() {
             private static final long serialVersionUID = 1L;
@@ -296,7 +318,7 @@ public class UserManagementPanel extends JPanel {
                 super.getTableCellRendererComponent(t, value, isSelected, false, row, column);
                 setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
                 setForeground(darkText);
-                setBackground(isSelected ? darkBorder : darkCard);
+                setBackground(isSelected ? selectionBg : (row % 2 == 0 ? darkCard : darkSurface));
                 return this;
             }
         };
@@ -318,21 +340,21 @@ public class UserManagementPanel extends JPanel {
                     super.getTableCellRendererComponent(t, "", isSelected, false, row, column);
                     rawText = value == null ? "" : String.valueOf(value).trim();
                     setFont(UiTheme.FONT_SMALL_BOLD);
-                    setBackground(isSelected ? darkBorder : darkCard);
+                    setBackground(isSelected ? selectionBg : (row % 2 == 0 ? darkCard : darkSurface));
                     String upper = rawText.toUpperCase(Locale.ROOT);
                     if (upper.startsWith("BELUM") || upper.startsWith("NONAKTIF") || upper.startsWith("FALSE")
                             || upper.startsWith("DITOLAK")) {
                         fg = new Color(0xFCA5A5);
                         bg = new Color(0x450A0A);
-                        bd = new Color(0x991B1B);
+                        bd = new Color(0xEF4444);
                     } else if (upper.startsWith("CADANGAN") || upper.startsWith("PENDING")) {
                         fg = new Color(0xFBBF24);
                         bg = new Color(0x451A03);
                         bd = new Color(0xB45309);
                     } else if (upper.startsWith("INTI")) {
-                        fg = new Color(0x818CF8);
-                        bg = new Color(0x1E1B4B);
-                        bd = new Color(0x4338CA);
+                        fg = new Color(0x38BDF8);
+                        bg = new Color(0x082F49);
+                        bd = new Color(0x0284C7);
                     } else {
                         fg = new Color(0x10B981);
                         bg = new Color(0x064E3B);
@@ -374,5 +396,11 @@ public class UserManagementPanel extends JPanel {
                 table.getColumnModel().getColumn(col).setCellRenderer(statusCell);
             }
         }
+    }
+
+    public static void styleDarkScrollBars(JScrollPane scrollPane) {
+        String barStyle = "track: #0B0A14; thumb: #26213E; width: 8";
+        scrollPane.getVerticalScrollBar().putClientProperty(FlatClientProperties.STYLE, barStyle);
+        scrollPane.getHorizontalScrollBar().putClientProperty(FlatClientProperties.STYLE, barStyle);
     }
 }

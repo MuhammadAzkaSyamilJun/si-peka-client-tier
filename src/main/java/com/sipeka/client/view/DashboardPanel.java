@@ -39,7 +39,8 @@ import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
-import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -52,29 +53,30 @@ public class DashboardPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = Logger.getLogger(DashboardPanel.class.getName());
 
-    private static final String EP_CABANG_GAME = "/cabang-game";
-    private static final String EP_TIM = "/tim";
-    private static final String EP_PERTANDINGAN = "/pertandingan";
-    private static final String EP_KAS = "/kas";
+    private static final String EP_REPORT_KOMPETISI = "/report/kompetisi";
+    private static final String EP_REPORT_ARUS_KAS = "/report/arus-kas?limit=1";
 
     private static final String[] MATCH_COLUMNS = {"Kode Match", "Turnamen", "Babak", "Tim A", "Skor", "Tim B", "Status"};
     private static final int STATUS_COLUMN = 6;
     private static final int MAX_RECENT_MATCHES = 8;
     private static final String EMPTY_VALUE = "-";
+    private static final String LOADING_VALUE = "...";
+    private static final String LOADING_SUBTITLE = "Memuat...";
+    private static final long CACHE_TTL_MS = 30_000L;
 
-    private static final Color DARK_BG = new Color(0x0B1120);
-    private static final Color DARK_CARD = new Color(0x111827);
-    private static final Color DARK_SURFACE = new Color(0x161F33);
-    private static final Color DARK_BORDER = new Color(0x1E293B);
+    private static final Color DARK_BG = new Color(0x0B0A14);
+    private static final Color DARK_CARD = new Color(0x131120);
+    private static final Color DARK_SURFACE = new Color(0x1A172B);
+    private static final Color DARK_BORDER = new Color(0x26213E);
     private static final Color DARK_TEXT = new Color(0xF8FAFC);
     private static final Color DARK_MUTED = new Color(0x94A3B8);
     private static final Color DARK_SUBTLE = new Color(0xCBD5E1);
-    private static final Color INDIGO_ACCENT = new Color(0x5B6CFA);
-    private static final Color INDIGO_BG = new Color(0x1E1B4B);
-    private static final Color INDIGO_BORDER = new Color(0x4338CA);
-    private static final Color SKY_ACCENT = new Color(0x06B6D4);
-    private static final Color SKY_BG = new Color(0x083344);
-    private static final Color SKY_BORDER = new Color(0x0E7490);
+    private static final Color INDIGO_ACCENT = new Color(0x7C3AED);
+    private static final Color INDIGO_BG = new Color(0x2E1065);
+    private static final Color INDIGO_BORDER = new Color(0x6D28D9);
+    private static final Color SKY_ACCENT = new Color(0x38BDF8);
+    private static final Color SKY_BG = new Color(0x082F49);
+    private static final Color SKY_BORDER = new Color(0x0284C7);
     private static final Color VIOLET_ACCENT = new Color(0x8B5CF6);
     private static final Color VIOLET_BG = new Color(0x2E1065);
     private static final Color VIOLET_BORDER = new Color(0x6D28D9);
@@ -96,6 +98,14 @@ public class DashboardPanel extends JPanel {
     private final JLabel lblKpiExtraVal = createMetricLabel();
     private final JLabel lblKpiExtraSub = createSubMetricLabel(EMERALD_ACCENT);
 
+    private final List<ApiWorker<?>> activeWorkers = new ArrayList<>();
+    private boolean loadingInProgress;
+    private int pendingTasks;
+    private int reloadGeneration;
+    private long lastLoadedAtMs;
+    private KompetisiViewData cachedKompetisi;
+    private KasViewData cachedKas;
+
     public DashboardPanel() {
         initializeUI();
         setupEventHandlers();
@@ -107,8 +117,8 @@ public class DashboardPanel extends JPanel {
         setOpaque(true);
         setBackground(DARK_BG);
         btnRefresh.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 10; background: #161F33; foreground: #E2E8F0; hoverBackground: #1E293B; "
-                        + "pressedBackground: #334155; borderColor: #334155; borderWidth: 1; focusWidth: 0; font: bold; margin: 6,14,6,14");
+                "arc: 12; background: #1A172B; foreground: #F8FAFC; hoverBackground: #26213E; "
+                        + "pressedBackground: #7C3AED; borderColor: #26213E; borderWidth: 1; focusWidth: 0; font: bold; margin: 6,14,6,14");
 
         ViewportTrackingPanel content = new ViewportTrackingPanel(new MigLayout(
                 "fill, wrap 1, insets 22 24 22 24, gapy 16",
@@ -126,6 +136,7 @@ public class DashboardPanel extends JPanel {
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
+        UserManagementPanel.styleDarkScrollBars(scrollPane);
         add(scrollPane, BorderLayout.CENTER);
     }
 
@@ -134,7 +145,7 @@ public class DashboardPanel extends JPanel {
             if (Session.isOfflineMode()) {
                 loadOfflineFallback();
             } else {
-                reload();
+                forceReload();
             }
         });
         matchTable.addMouseListener(new MouseAdapter() {
@@ -157,23 +168,135 @@ public class DashboardPanel extends JPanel {
 
     // ===== Method bisnis =====
 
-    /** Memuat ulang semua kartu; tiap kartu berjalan di SwingWorker sendiri (saling independen). */
+    /**
+     * Memuat ulang ringkasan dashboard secara asynchronous di background thread (SwingWorker).
+     * Menggunakan cache singkat dan in-flight guard agar perpindahan tab tidak menembak API berulang.
+     */
     public void reload() {
-        loadCard(EP_CABANG_GAME, this::applyGames, lblKpiGameVal, lblKpiGameSub);
-        loadCard(EP_TIM, this::applyTims, lblKpiTimVal, lblKpiTimSub);
-        loadCard(EP_PERTANDINGAN, this::applyMatches, lblKpiMatchVal, lblKpiMatchSub);
-        if (Session.hasAksesKas()) {
-            loadCard(EP_KAS, this::applyKas, lblKpiExtraVal, lblKpiExtraSub);
+        reload(false);
+    }
+
+    /** Memaksa muat ulang data dashboard dari server (dipakai tombol Muat Ulang). */
+    public void forceReload() {
+        reload(true);
+    }
+
+    private void reload(boolean force) {
+        if (loadingInProgress) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!force && cachedKompetisi != null && (now - lastLoadedAtMs) < CACHE_TTL_MS) {
+            applyKompetisiViewData(cachedKompetisi);
+            if (Session.hasAksesKas() && cachedKas != null) {
+                applyKasViewData(cachedKas);
+            }
+            return;
+        }
+
+        cancelActiveWorkers();
+        loadingInProgress = true;
+        final int generation = ++reloadGeneration;
+        boolean aksesKas = Session.hasAksesKas();
+        pendingTasks = aksesKas ? 2 : 1;
+
+        showLoadingPlaceholders(aksesKas);
+
+        ApiWorker<KompetisiViewData> kompetisiWorker = ApiWorker.run(
+                () -> buildKompetisiViewData(JsonHelper.asObject(ApiClient.getInstance().get(EP_REPORT_KOMPETISI))),
+                data -> {
+                    if (generation != reloadGeneration) {
+                        return;
+                    }
+                    cachedKompetisi = data;
+                    lastLoadedAtMs = System.currentTimeMillis();
+                    applyKompetisiViewData(data);
+                    finishTask();
+                },
+                error -> {
+                    if (generation != reloadGeneration) {
+                        return;
+                    }
+                    markKompetisiUnavailable(error);
+                    finishTask();
+                });
+        activeWorkers.add(kompetisiWorker);
+
+        if (aksesKas) {
+            ApiWorker<KasViewData> kasWorker = ApiWorker.run(
+                    () -> buildKasViewData(JsonHelper.asObject(ApiClient.getInstance().get(EP_REPORT_ARUS_KAS))),
+                    data -> {
+                        if (generation != reloadGeneration) {
+                            return;
+                        }
+                        cachedKas = data;
+                        lastLoadedAtMs = System.currentTimeMillis();
+                        applyKasViewData(data);
+                        finishTask();
+                    },
+                    error -> {
+                        if (generation != reloadGeneration) {
+                            return;
+                        }
+                        markCardUnavailable(EP_REPORT_ARUS_KAS, error, lblKpiExtraVal, lblKpiExtraSub);
+                        finishTask();
+                    });
+            activeWorkers.add(kasWorker);
         } else {
             lblKpiExtraVal.setText("Liga S1");
             lblKpiExtraSub.setText("Top 4 Lolos Playoffs");
         }
     }
 
-    private void loadCard(String endpoint, Consumer<JsonArray> onData, JLabel lblValue, JLabel lblSubtitle) {
-        ApiWorker.run(() -> JsonHelper.asArray(ApiClient.getInstance().get(endpoint)),
-                onData,
-                error -> markCardUnavailable(endpoint, error, lblValue, lblSubtitle));
+    @Override
+    public void removeNotify() {
+        cancelActiveWorkers();
+        super.removeNotify();
+    }
+
+    private void showLoadingPlaceholders(boolean aksesKas) {
+        btnRefresh.setEnabled(false);
+        btnRefresh.setText("Memuat...");
+        lblKpiGameVal.setText(LOADING_VALUE);
+        lblKpiGameSub.setText(LOADING_SUBTITLE);
+        lblKpiTimVal.setText(LOADING_VALUE);
+        lblKpiTimSub.setText(LOADING_SUBTITLE);
+        lblKpiMatchVal.setText(LOADING_VALUE);
+        lblKpiMatchSub.setText(LOADING_SUBTITLE);
+        if (aksesKas) {
+            lblKpiExtraVal.setText(LOADING_VALUE);
+            lblKpiExtraSub.setText(LOADING_SUBTITLE);
+        }
+        lblMatchInfo.setText("Memuat jadwal pertandingan...");
+    }
+
+    private void finishTask() {
+        pendingTasks = Math.max(0, pendingTasks - 1);
+        if (pendingTasks == 0) {
+            loadingInProgress = false;
+            btnRefresh.setEnabled(true);
+            btnRefresh.setText("Muat Ulang");
+            activeWorkers.clear();
+        }
+    }
+
+    private void cancelActiveWorkers() {
+        for (ApiWorker<?> worker : activeWorkers) {
+            if (!worker.isDone()) {
+                worker.cancel(true);
+            }
+        }
+        activeWorkers.clear();
+        loadingInProgress = false;
+        pendingTasks = 0;
+    }
+
+    private void markKompetisiUnavailable(Exception error) {
+        markCardUnavailable(EP_REPORT_KOMPETISI, error, lblKpiGameVal, lblKpiGameSub);
+        markCardUnavailable(EP_REPORT_KOMPETISI, error, lblKpiTimVal, lblKpiTimSub);
+        markCardUnavailable(EP_REPORT_KOMPETISI, error, lblKpiMatchVal, lblKpiMatchSub);
+        matchTableModel.setRowCount(0);
+        lblMatchInfo.setText("Data pertandingan belum tersedia dari server.");
     }
 
     private void markCardUnavailable(String endpoint, Exception error, JLabel lblValue, JLabel lblSubtitle) {
@@ -185,75 +308,97 @@ public class DashboardPanel extends JPanel {
             LOGGER.log(Level.WARNING, "[Dashboard] Gagal memuat /api" + endpoint + ": " + ErrorHandler.describe(error), error);
             lblSubtitle.setText(ErrorHandler.isServiceUnavailable(error) ? "Server tidak terjangkau" : "Gagal memuat data");
         }
-        if (EP_PERTANDINGAN.equals(endpoint)) {
-            matchTableModel.setRowCount(0);
-            lblMatchInfo.setText("Data pertandingan belum tersedia dari server.");
-        }
     }
 
-    private void applyGames(JsonArray games) {
-        int aktif = 0;
+    private static KompetisiViewData buildKompetisiViewData(JsonObject report) {
+        JsonObject ringkasan = JsonHelper.asObject(report.get("ringkasan"));
+        JsonArray perGame = JsonHelper.arrayProp(report, "per_cabang_game");
+        JsonArray matches = JsonHelper.arrayProp(report, "pertandingan");
+
+        int totalGame = JsonHelper.intVal(ringkasan, "total_cabang_game", perGame.size());
         StringBuilder tags = new StringBuilder();
-        for (JsonElement el : games) {
-            JsonObject game = el.getAsJsonObject();
-            if (JsonHelper.boolVal(game, "active", true)) {
-                aktif++;
+        for (JsonElement el : perGame) {
+            String singkatan = JsonHelper.str(JsonHelper.asObject(el), "singkatan", "");
+            if (!singkatan.isBlank()) {
                 if (tags.length() > 0) {
                     tags.append(" • ");
                 }
-                tags.append(JsonHelper.str(game, "singkatan"));
+                tags.append(singkatan);
             }
         }
-        lblKpiGameVal.setText(aktif + " Aktif");
-        lblKpiGameSub.setText(tags.length() > 0 ? tags.toString() : "Belum ada game terdaftar");
-    }
+        String gameVal = totalGame + " Aktif";
+        String gameSub = tags.length() > 0 ? tags.toString() : "Belum ada game terdaftar";
 
-    private void applyTims(JsonArray tims) {
-        int lunas = 0;
-        for (JsonElement el : tims) {
-            if ("LUNAS".equalsIgnoreCase(JsonHelper.str(el.getAsJsonObject(), "status_bayar"))) {
-                lunas++;
-            }
-        }
-        lblKpiTimVal.setText(tims.size() + " Tim");
-        lblKpiTimSub.setText(lunas + " Lunas • " + (tims.size() - lunas) + " Belum Lunas");
-    }
+        int totalTim = JsonHelper.intVal(ringkasan, "total_tim", 0);
+        int lunas = JsonHelper.intVal(ringkasan, "tim_lunas", 0);
+        int belumLunas = JsonHelper.intVal(ringkasan, "tim_belum_lunas", Math.max(0, totalTim - lunas));
+        String timVal = totalTim + " Tim";
+        String timSub = lunas + " Lunas • " + belumLunas + " Belum Lunas";
 
-    private void applyMatches(JsonArray matches) {
-        int live = 0;
-        matchTableModel.setRowCount(0);
+        int totalMatch = JsonHelper.intVal(ringkasan, "total_pertandingan", matches.size());
+        int live = JsonHelper.intVal(ringkasan, "pertandingan_live", 0);
+        List<Object[]> recentMatches = new ArrayList<>(MAX_RECENT_MATCHES);
         for (JsonElement el : matches) {
-            JsonObject match = el.getAsJsonObject();
-            String status = JsonHelper.str(match, "status_match");
-            if ("LIVE".equalsIgnoreCase(status)) {
-                live++;
+            if (recentMatches.size() >= MAX_RECENT_MATCHES) {
+                break;
             }
-            if (matchTableModel.getRowCount() < MAX_RECENT_MATCHES) {
-                matchTableModel.addRow(new Object[]{
-                        JsonHelper.str(match, "kode_match"),
-                        JsonHelper.str(match, "nama_turnamen"),
-                        JsonHelper.str(match, "babak"),
-                        JsonHelper.str(match, "nama_tim_a"),
-                        JsonHelper.intVal(match, "skor_a") + " - " + JsonHelper.intVal(match, "skor_b"),
-                        JsonHelper.str(match, "nama_tim_b"),
-                        status
-                });
-            }
+            JsonObject match = JsonHelper.asObject(el);
+            recentMatches.add(new Object[]{
+                    JsonHelper.str(match, "kode_match"),
+                    JsonHelper.str(match, "nama_turnamen"),
+                    JsonHelper.str(match, "babak"),
+                    JsonHelper.str(match, "nama_tim_a"),
+                    JsonHelper.intVal(match, "skor_a") + " - " + JsonHelper.intVal(match, "skor_b"),
+                    JsonHelper.str(match, "nama_tim_b"),
+                    JsonHelper.str(match, "status_match")
+            });
         }
-        lblKpiMatchVal.setText(matches.size() + " Match");
-        lblKpiMatchSub.setText(live > 0 ? live + " Match Sedang LIVE" : "Regular Season & Playoffs");
-        lblMatchInfo.setText(matches.size() == 0
+        String matchVal = totalMatch + " Match";
+        String matchSub = live > 0 ? live + " Match Sedang LIVE" : "Regular Season & Playoffs";
+        String matchInfo = totalMatch == 0
                 ? "Belum ada jadwal pertandingan."
-                : "Klik dua kali baris pertandingan untuk melihat rincian.");
+                : "Klik dua kali baris pertandingan untuk melihat rincian.";
+
+        return new KompetisiViewData(gameVal, gameSub, timVal, timSub, matchVal, matchSub, matchInfo, recentMatches);
     }
 
-    private void applyKas(JsonArray kas) {
-        BigDecimal saldo = BigDecimal.ZERO;
-        for (JsonElement el : kas) {
-            saldo = saldo.add(JsonHelper.decimalVal(el.getAsJsonObject(), "nominal_bersih"));
+    private static KasViewData buildKasViewData(JsonObject report) {
+        JsonObject ringkasan = JsonHelper.asObject(report.get("ringkasan"));
+        BigDecimal saldo = JsonHelper.decimalVal(ringkasan, "saldo_akhir", BigDecimal.ZERO);
+        return new KasViewData(CurrencyFormat.format(saldo), "Saldo Bersih Real-time");
+    }
+
+    private void applyKompetisiViewData(KompetisiViewData data) {
+        lblKpiGameVal.setText(data.gameVal());
+        lblKpiGameSub.setText(data.gameSub());
+        lblKpiTimVal.setText(data.timVal());
+        lblKpiTimSub.setText(data.timSub());
+        lblKpiMatchVal.setText(data.matchVal());
+        lblKpiMatchSub.setText(data.matchSub());
+        lblMatchInfo.setText(data.matchInfo());
+        matchTableModel.setRowCount(0);
+        for (Object[] row : data.recentMatches()) {
+            matchTableModel.addRow(row);
         }
-        lblKpiExtraVal.setText(CurrencyFormat.format(saldo));
-        lblKpiExtraSub.setText("Saldo Bersih Real-time");
+    }
+
+    private void applyKasViewData(KasViewData data) {
+        lblKpiExtraVal.setText(data.val());
+        lblKpiExtraSub.setText(data.sub());
+    }
+
+    private record KompetisiViewData(
+            String gameVal,
+            String gameSub,
+            String timVal,
+            String timSub,
+            String matchVal,
+            String matchSub,
+            String matchInfo,
+            List<Object[]> recentMatches) {
+    }
+
+    private record KasViewData(String val, String sub) {
     }
 
     private void loadOfflineFallback() {
@@ -377,11 +522,30 @@ public class DashboardPanel extends JPanel {
         UiFactory.styleTable(matchTable);
         matchTable.setBackground(DARK_CARD);
         matchTable.setForeground(DARK_TEXT);
+        matchTable.setShowVerticalLines(false);
+        matchTable.setShowHorizontalLines(true);
         matchTable.setGridColor(DARK_BORDER);
-        matchTable.setSelectionBackground(DARK_BORDER);
+        matchTable.setSelectionBackground(INDIGO_ACCENT);
         matchTable.setSelectionForeground(DARK_TEXT);
         matchTable.getTableHeader().setBackground(DARK_SURFACE);
         matchTable.getTableHeader().setForeground(DARK_SUBTLE);
+        matchTable.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, DARK_BORDER));
+        matchTable.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, false, false, row, column);
+                setBackground(DARK_SURFACE);
+                setForeground(DARK_SUBTLE);
+                setFont(UiTheme.FONT_SMALL_BOLD);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, DARK_BORDER),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                return this;
+            }
+        });
         DefaultTableCellRenderer darkCellRenderer = new DefaultTableCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -391,7 +555,7 @@ public class DashboardPanel extends JPanel {
                 super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
                 setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
                 setForeground(DARK_TEXT);
-                setBackground(isSelected ? DARK_BORDER : DARK_CARD);
+                setBackground(isSelected ? INDIGO_ACCENT : (row % 2 == 0 ? DARK_CARD : DARK_SURFACE));
                 return this;
             }
         };
@@ -403,6 +567,7 @@ public class DashboardPanel extends JPanel {
         JScrollPane tableScroll = UiFactory.createTableScrollPane(matchTable);
         tableScroll.setBorder(BorderFactory.createLineBorder(DARK_BORDER));
         tableScroll.getViewport().setBackground(DARK_CARD);
+        UserManagementPanel.styleDarkScrollBars(tableScroll);
 
         card.add(titleRow);
         card.add(tableScroll, "grow, push");
@@ -413,7 +578,7 @@ public class DashboardPanel extends JPanel {
     private static JPanel createDarkCard(LayoutManager layout) {
         JPanel card = new JPanel(layout);
         card.setBackground(DARK_CARD);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc: 14; background: #111827; border: 1,1,1,1,#1E293B,1,14");
+        card.putClientProperty(FlatClientProperties.STYLE, "arc: 12; background: #131120; border: 1,1,1,1,#26213E,1,12");
         return card;
     }
 

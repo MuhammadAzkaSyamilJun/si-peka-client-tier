@@ -44,7 +44,7 @@ public class CrudService<T extends Identifiable> {
 
     public List<T> search(String keyword) throws IOException, ApiException {
         String query = URLEncoder.encode(keyword, StandardCharsets.UTF_8);
-        return orEmpty(client.get(endpoint + "?q=" + query, listType));
+        return orEmpty(client.get(endpoint + "?search=" + query, listType));
     }
 
     public void create(T item) throws IOException, ApiException {

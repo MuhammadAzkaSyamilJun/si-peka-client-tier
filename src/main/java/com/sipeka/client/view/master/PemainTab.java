@@ -14,7 +14,9 @@ import net.miginfocom.swing.MigLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -39,10 +41,13 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     };
     private static final PengaturanTurnamen ALL_TURNAMEN = new PengaturanTurnamen(
             0, 0, "", "Semua Turnamen", 0, 0, 0, 0, 0, 0, "", 0);
+    private static final Tim NO_TIM_FOUND = new Tim(
+            0, 0, "", "Tim tidak ditemukan", "", "", "", "", Boolean.FALSE);
 
     private FormPanel formPanel;
     private JPanel toolbarRef;
     private int currentBreakpoint = -1;
+    private final JTextField txtCariTim = UiFactory.createTextField("Cari tim (nama, tag, atau kapten)...");
     private final JComboBox<Tim> cmbTim = new JComboBox<>();
     private final JTextField txtNickname = UiFactory.createTextField("Nickname in-game, mis. PWV.Kairi");
     private final JTextField txtNamaLengkap = UiFactory.createTextField("Nama lengkap pemain");
@@ -50,7 +55,10 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     private final JComboBox<String> cmbStatus = new JComboBox<>(new String[]{Pemain.STATUS_INTI, Pemain.STATUS_CADANGAN});
     private final JComboBox<PengaturanTurnamen> cmbFilterTurnamen = new JComboBox<>();
     private final JTextField txtCari = UiFactory.createTextField("Cari nickname, nama lengkap, atau role...");
-    private final JButton btnExportCsv = UiFactory.createSecondaryButton("Export CSV");
+    private final JButton btnExport = UiFactory.createSecondaryButton("Export ▾");
+    private final JPopupMenu exportMenu = new JPopupMenu();
+    private final JMenuItem itemExportPdf = new JMenuItem("Export Absensi (PDF)");
+    private final JMenuItem itemExportCsv = new JMenuItem("Export Excel (CSV)");
 
     public PemainTab() {
         super("Master Data Pemain (Roster)",
@@ -63,7 +71,10 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     protected void initializeUI() {
         super.initializeUI();
         cmbRoleIngame.setEditable(true);
-        getButtonBar().addExtraComponent(btnExportCsv);
+        exportMenu.add(itemExportPdf);
+        exportMenu.add(itemExportCsv);
+        btnExport.addActionListener(e -> exportMenu.show(btnExport, 0, btnExport.getHeight()));
+        getButtonBar().addExtraComponent(btnExport);
         UserManagementPanel.applyDarkCrudTab(this, statusColumns());
         for (ComponentListener listener : getComponentListeners()) {
             removeComponentListener(listener);
@@ -84,7 +95,12 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
 
     @Override
     protected void buildForm(FormPanel form) {
-        form.addField("Tim Peserta", cmbTim);
+        txtCariTim.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        JPanel timPicker = new JPanel(new MigLayout("wrap 1, fillx, insets 0, gapy 4", "[grow,fill]"));
+        timPicker.setOpaque(false);
+        timPicker.add(txtCariTim);
+        timPicker.add(cmbTim);
+        form.addField("Tim Peserta", timPicker);
         form.addField("Nickname In-Game", txtNickname);
         form.addField("Nama Lengkap Pemain", txtNamaLengkap);
         form.addField("Role In-Game", cmbRoleIngame);
@@ -141,7 +157,7 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
             getButtonBar().revalidate();
             getButtonBar().repaint();
         }
-        if (btnExportCsv.getParent() != null && btnExportCsv.getParent().getLayout() instanceof MigLayout extraMig) {
+        if (btnExport.getParent() != null && btnExport.getParent().getLayout() instanceof MigLayout extraMig) {
             if (breakpoint == 0) {
                 extraMig.setLayoutConstraints("fillx, insets 0");
                 extraMig.setColumnConstraints("[grow,fill]");
@@ -150,7 +166,7 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
                 extraMig.setColumnConstraints("[]");
             }
             extraMig.setRowConstraints("[34!]");
-            btnExportCsv.getParent().revalidate();
+            btnExport.getParent().revalidate();
         }
 
         if (toolbarRef != null && toolbarRef.getLayout() instanceof MigLayout tbMig) {
@@ -207,6 +223,7 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
 
     @Override
     public void clearForm() {
+        txtCariTim.setText("");
         if (cmbTim.getItemCount() > 0) {
             cmbTim.setSelectedIndex(0);
         }
@@ -223,10 +240,14 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         Tim formSelection = getSelectedTim();
 
         cmbTim.removeAllItems();
+        if (timList == null || timList.isEmpty()) {
+            cmbTim.addItem(NO_TIM_FOUND);
+            return;
+        }
         for (Tim tim : timList) {
             cmbTim.addItem(tim);
         }
-        if (formSelection != null) {
+        if (formSelection != null && formSelection.getId() > 0) {
             UiFactory.selectById(cmbTim, formSelection.getId());
         }
     }
@@ -244,6 +265,14 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     }
 
     // ===== Getter input & komponen form =====
+
+    public JTextField getTxtCariTim() {
+        return txtCariTim;
+    }
+
+    public String getTimSearchKeyword() {
+        return txtCariTim.getText().trim();
+    }
 
     public JComboBox<Tim> getCmbTim() {
         return cmbTim;
@@ -307,7 +336,15 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         return txtCari.getText().trim();
     }
 
-    public JButton getBtnExportCsv() {
-        return btnExportCsv;
+    public JButton getBtnExport() {
+        return btnExport;
+    }
+
+    public JMenuItem getItemExportPdf() {
+        return itemExportPdf;
+    }
+
+    public JMenuItem getItemExportCsv() {
+        return itemExportCsv;
     }
 }

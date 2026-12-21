@@ -15,7 +15,9 @@ import net.miginfocom.swing.MigLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import java.awt.Color;
@@ -56,7 +58,10 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     private final JComboBox<CabangGame> cmbFilterCabang = new JComboBox<>();
     private final JComboBox<PengaturanTurnamen> cmbFilterTurnamen = new JComboBox<>();
     private final JTextField txtCari = UiFactory.createTextField("Cari nama tim, tag, atau kapten...");
-    private final JButton btnExportCsv = UiFactory.createSecondaryButton("Export CSV");
+    private final JButton btnExport = UiFactory.createSecondaryButton("Export ▾");
+    private final JPopupMenu exportMenu = new JPopupMenu();
+    private final JMenuItem itemExportPdf = new JMenuItem("Export Absensi (PDF)");
+    private final JMenuItem itemExportCsv = new JMenuItem("Export Excel (CSV)");
 
     public TimTab() {
         super("Master Data Tim",
@@ -68,7 +73,10 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     @Override
     protected void initializeUI() {
         super.initializeUI();
-        getButtonBar().addExtraComponent(btnExportCsv);
+        exportMenu.add(itemExportPdf);
+        exportMenu.add(itemExportCsv);
+        btnExport.addActionListener(e -> exportMenu.show(btnExport, 0, btnExport.getHeight()));
+        getButtonBar().addExtraComponent(btnExport);
         UserManagementPanel.applyDarkCrudTab(this, statusColumns());
         for (ComponentListener listener : getComponentListeners()) {
             removeComponentListener(listener);
@@ -160,7 +168,7 @@ public final class TimTab extends AbstractCrudTab<Tim> {
             getButtonBar().revalidate();
             getButtonBar().repaint();
         }
-        if (btnExportCsv.getParent() != null && btnExportCsv.getParent().getLayout() instanceof MigLayout extraMig) {
+        if (btnExport.getParent() != null && btnExport.getParent().getLayout() instanceof MigLayout extraMig) {
             if (breakpoint == 0) {
                 extraMig.setLayoutConstraints("fillx, insets 0");
                 extraMig.setColumnConstraints("[grow,fill]");
@@ -169,7 +177,7 @@ public final class TimTab extends AbstractCrudTab<Tim> {
                 extraMig.setColumnConstraints("[]");
             }
             extraMig.setRowConstraints("[34!]");
-            btnExportCsv.getParent().revalidate();
+            btnExport.getParent().revalidate();
         }
 
         if (toolbarRef != null && toolbarRef.getLayout() instanceof MigLayout tbMig) {
@@ -271,9 +279,9 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         Color okFg = new Color(0x10B981);
         Color okBg = new Color(0x064E3B);
         Color okBorder = new Color(0x059669);
-        Color badFg = new Color(0x10B981);
-        Color badBg = new Color(0x064E3B);
-        Color badBorder = new Color(0x059669);
+        Color badFg = new Color(0xF87171);
+        Color badBg = new Color(0x450A0A);
+        Color badBorder = new Color(0x991B1B);
         if (lunas) {
             lblStatusBayar.configure(safeStatus, okFg, okBg, okBorder);
         } else {
@@ -359,7 +367,15 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         return txtCari.getText().trim();
     }
 
-    public JButton getBtnExportCsv() {
-        return btnExportCsv;
+    public JButton getBtnExport() {
+        return btnExport;
+    }
+
+    public JMenuItem getItemExportPdf() {
+        return itemExportPdf;
+    }
+
+    public JMenuItem getItemExportCsv() {
+        return itemExportCsv;
     }
 }

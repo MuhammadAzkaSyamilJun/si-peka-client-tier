@@ -56,6 +56,8 @@ public final class UiTheme {
     public static final Color DANGER_BG = new Color(0xFEF2F2);
     public static final Color DANGER_BORDER = new Color(0xFECACA);
 
+    public static final Color CYAN = new Color(0x06B6D4);
+
     // ===== Hierarki Tipografi =====
     public static final String FONT_FAMILY = resolveFontFamily();
     public static final Font FONT_PAGE_TITLE = new Font(FONT_FAMILY, Font.BOLD, 20);

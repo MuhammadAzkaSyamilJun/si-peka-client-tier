@@ -222,13 +222,40 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
     // ===== Method pembaruan tampilan (dipanggil oleh Controller di EDT) =====
 
     public void setTableData(List<T> data) {
-        tableModel.setRowCount(0);
-        appendTableData(data);
+        RowSorter<? extends TableModel> sorter = table.getRowSorter();
+        if (sorter != null) {
+            table.setRowSorter(null);
+        }
+        try {
+            tableModel.setRowCount(0);
+            if (data != null && !data.isEmpty()) {
+                for (T item : data) {
+                    tableModel.addRow(toRow(item));
+                }
+            }
+        } finally {
+            if (sorter != null) {
+                table.setRowSorter(sorter);
+            }
+        }
     }
 
     public void appendTableData(List<T> chunk) {
-        for (T item : chunk) {
-            tableModel.addRow(toRow(item));
+        if (chunk == null || chunk.isEmpty()) {
+            return;
+        }
+        RowSorter<? extends TableModel> sorter = table.getRowSorter();
+        if (sorter != null) {
+            table.setRowSorter(null);
+        }
+        try {
+            for (T item : chunk) {
+                tableModel.addRow(toRow(item));
+            }
+        } finally {
+            if (sorter != null) {
+                table.setRowSorter(sorter);
+            }
         }
     }
 
