@@ -11,9 +11,17 @@ import com.sipeka.client.util.ValidationException;
 import com.sipeka.client.view.component.SimpleDocumentListener;
 import com.sipeka.client.view.user.UserTab;
 
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.io.BufferedWriter;
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -60,6 +68,7 @@ public final class UserController extends AbstractCrudController<User, UserTab> 
         searchTimer.addActionListener(e -> searchUsers(view.getSearchKeyword()));
         view.getTxtCari().getDocument().addDocumentListener((SimpleDocumentListener) e -> searchTimer.restart());
         view.getBtnToggleActive().addActionListener(e -> toggleSelectedUserActive());
+        view.getBtnExportCsv().addActionListener(e -> exportCsv());
     }
 
     @Override
@@ -162,6 +171,76 @@ public final class UserController extends AbstractCrudController<User, UserTab> 
         view.showStatus("Mencari \"" + keyword + "\"...", UiTheme.TEXT_MUTED);
         searchWorker = new UserSearchWorker(keyword, getCache());
         searchWorker.execute();
+    }
+
+    private void exportCsv() {
+        List<User> snapshot = new ArrayList<>(getDisplayedItems());
+        if (snapshot.isEmpty()) {
+            getView().showWarningDialog("Export CSV", "Tidak ada data user untuk diekspor.");
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Simpan Laporan Data User (CSV)");
+        chooser.setFileFilter(new FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
+        chooser.setSelectedFile(new File("laporan-user.csv"));
+        if (chooser.showSaveDialog(getView()) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File selected = chooser.getSelectedFile();
+        Path targetPath = selected.getName().toLowerCase(Locale.ROOT).endsWith(".csv")
+                ? selected.toPath()
+                : Path.of(selected.getAbsolutePath() + ".csv");
+
+        getView().setBusy(true, "Mengekspor data user ke CSV...");
+        new SwingWorker<Integer, Void>() {
+            @Override
+            protected Integer doInBackground() throws IOException {
+                try (BufferedWriter writer = Files.newBufferedWriter(targetPath, StandardCharsets.UTF_8)) {
+                    writer.write("\uFEFFsep=,");
+                    writer.newLine();
+                    writer.write("ID,Username,Nama Lengkap,Email,Role,Status Akun");
+                    writer.newLine();
+                    for (User user : snapshot) {
+                        writer.write(String.join(",",
+                                csvCell(String.valueOf(user.getId())),
+                                csvCell(user.getUsername()),
+                                csvCell(user.getNamaLengkap()),
+                                csvCell(user.getEmail() != null ? user.getEmail() : "-"),
+                                csvCell(user.getNamaRole()),
+                                csvCell(user.isActiveAccount() ? "AKTIF" : "NONAKTIF")));
+                        writer.newLine();
+                    }
+                }
+                return snapshot.size();
+            }
+
+            @Override
+            protected void done() {
+                getView().setBusy(false, null);
+                try {
+                    int count = get();
+                    getView().showStatus("Berhasil mengekspor " + count + " user ke " + targetPath.getFileName(),
+                            UiTheme.SUCCESS);
+                    JOptionPane.showMessageDialog(getView(),
+                            "Berhasil mengekspor " + count + " data user ke:\n" + targetPath,
+                            "Export CSV Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    handleError(e);
+                } catch (ExecutionException e) {
+                    handleError(e.getCause() instanceof Exception cause ? cause : e);
+                }
+            }
+        }.execute();
+    }
+
+    private static String csvCell(String value) {
+        String safe = value == null ? "" : value;
+        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
+        }
+        return safe;
     }
 
     /**

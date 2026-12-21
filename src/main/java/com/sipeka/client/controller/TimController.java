@@ -1,6 +1,7 @@
 package com.sipeka.client.controller;
 
 import com.sipeka.client.model.CabangGame;
+import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.model.Tim;
 import com.sipeka.client.service.CrudService;
 import com.sipeka.client.service.SampleData;
@@ -9,11 +10,23 @@ import com.sipeka.client.util.ValidationException;
 import com.sipeka.client.view.component.SimpleDocumentListener;
 import com.sipeka.client.view.master.TimTab;
 
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
 import javax.swing.RowFilter;
+import javax.swing.SwingWorker;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.TableModel;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 import java.util.regex.Pattern;
 
 /**
@@ -24,17 +37,29 @@ import java.util.regex.Pattern;
 public final class TimController extends AbstractCrudController<Tim, TimTab> {
     private static final String ENDPOINT = "/tim";
     private static final String CABANG_ENDPOINT = "/cabang-game";
+    private static final String PENGATURAN_ENDPOINT = "/pengaturan";
     private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\+62|0)[0-9]{8,13}$");
 
     private final CrudService<CabangGame> cabangService;
+    private final CrudService<PengaturanTurnamen> pengaturanService;
 
     public TimController(TimTab view) {
-        this(view, new CrudService<>(ENDPOINT, Tim.class), new CrudService<>(CABANG_ENDPOINT, CabangGame.class));
+        this(view,
+                new CrudService<>(ENDPOINT, Tim.class),
+                new CrudService<>(CABANG_ENDPOINT, CabangGame.class),
+                new CrudService<>(PENGATURAN_ENDPOINT, PengaturanTurnamen.class));
     }
 
     public TimController(TimTab view, CrudService<Tim> timService, CrudService<CabangGame> cabangService) {
+        this(view, timService, cabangService, new CrudService<>(PENGATURAN_ENDPOINT, PengaturanTurnamen.class));
+    }
+
+    public TimController(TimTab view, CrudService<Tim> timService,
+                         CrudService<CabangGame> cabangService,
+                         CrudService<PengaturanTurnamen> pengaturanService) {
         super(view, timService);
         this.cabangService = Objects.requireNonNull(cabangService, "cabangService");
+        this.pengaturanService = Objects.requireNonNull(pengaturanService, "pengaturanService");
         setupEventHandlers();
         loadInitialData();
     }
@@ -44,13 +69,16 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
         super.setupEventHandlers();
         TimTab view = getView();
         view.getCmbFilterCabang().addActionListener(e -> applyFilters());
+        view.getCmbFilterTurnamen().addActionListener(e -> applyFilters());
         view.getTxtCari().getDocument().addDocumentListener((SimpleDocumentListener) e -> applyFilters());
+        view.getBtnExportCsv().addActionListener(e -> exportCsv());
     }
 
     @Override
     protected void loadInitialData() {
         super.loadInitialData();
         refreshCabang();
+        refreshTurnamen();
     }
 
     // ===== Method bisnis =====
@@ -58,6 +86,18 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
     /** Memuat ulang daftar cabang game untuk combo form & filter secara asynchronous. */
     public void refreshCabang() {
         loadLookup(cabangService::findAll, SampleData::cabangGames, getView()::setCabangOptions);
+    }
+
+    /** Memuat ulang daftar turnamen/kompetisi secara read-only untuk filter tabel. */
+    public void refreshTurnamen() {
+        loadLookup(pengaturanService::findAll, TimController::sampleTurnamen, getView()::setTurnamenOptions);
+    }
+
+    private static List<PengaturanTurnamen> sampleTurnamen() {
+        return List.of(
+                new PengaturanTurnamen(1, 1, "MLBB", "Polindra Esports League S1 (MLBB)", 1, 0, 0, 3, 5, 4, "127.0.0.1", 3000),
+                new PengaturanTurnamen(2, 2, "VAL", "Polindra Valorant Cup 2026", 3, 1, 0, 1, 3, 4, "127.0.0.1", 3000)
+        );
     }
 
     @Override
@@ -100,7 +140,10 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
     @Override
     protected void onDataLoaded() {
         CabangGame filter = getView().getSelectedFilterCabang();
-        if ((filter != null && filter.getId() != 0) || !getView().getSearchKeyword().isEmpty()) {
+        PengaturanTurnamen turnamenFilter = getView().getSelectedFilterTurnamen();
+        if ((filter != null && filter.getId() != 0)
+                || (turnamenFilter != null && turnamenFilter.getId() != 0)
+                || !getView().getSearchKeyword().isEmpty()) {
             applyFilters();
         }
     }
@@ -109,6 +152,8 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
         TimTab view = getView();
         CabangGame filter = view.getSelectedFilterCabang();
         int idCabang = filter != null ? filter.getId() : 0;
+        PengaturanTurnamen turnamen = view.getSelectedFilterTurnamen();
+        int turnamenGameId = (turnamen != null && turnamen.getId() != 0) ? turnamen.getIdGame() : 0;
         String keyword = view.getSearchKeyword().toLowerCase(Locale.ROOT);
         List<Tim> items = getDisplayedItems();
 
@@ -121,11 +166,12 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
                 }
                 Tim tim = items.get(index);
                 boolean cabangMatch = idCabang == 0 || tim.getIdCabang() == idCabang;
+                boolean turnamenMatch = turnamenGameId == 0 || tim.getIdCabang() == turnamenGameId;
                 boolean keywordMatch = keyword.isEmpty()
                         || contains(tim.getNamaTim(), keyword)
                         || contains(tim.getTag(), keyword)
                         || contains(tim.getNamaKapten(), keyword);
-                return cabangMatch && keywordMatch;
+                return cabangMatch && turnamenMatch && keywordMatch;
             }
         });
         view.showStatus("Menampilkan " + view.getVisibleRowCount() + " dari " + items.size() + " tim.",
@@ -134,5 +180,77 @@ public final class TimController extends AbstractCrudController<Tim, TimTab> {
 
     private static boolean contains(String value, String keyword) {
         return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
+    }
+
+    private void exportCsv() {
+        List<Tim> snapshot = new ArrayList<>(getDisplayedItems());
+        if (snapshot.isEmpty()) {
+            getView().showWarningDialog("Export CSV", "Tidak ada data tim untuk diekspor.");
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Simpan Laporan Data Tim (CSV)");
+        chooser.setFileFilter(new FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
+        chooser.setSelectedFile(new File("laporan-tim.csv"));
+        if (chooser.showSaveDialog(getView()) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File selected = chooser.getSelectedFile();
+        Path targetPath = selected.getName().toLowerCase(Locale.ROOT).endsWith(".csv")
+                ? selected.toPath()
+                : Path.of(selected.getAbsolutePath() + ".csv");
+
+        getView().setBusy(true, "Mengekspor data tim ke CSV...");
+        new SwingWorker<Integer, Void>() {
+            @Override
+            protected Integer doInBackground() throws IOException {
+                try (BufferedWriter writer = Files.newBufferedWriter(targetPath, StandardCharsets.UTF_8)) {
+                    writer.write("\uFEFFsep=,");
+                    writer.newLine();
+                    writer.write("ID,Cabang,Nama Tim,Tag,Kapten,Kontak,Status Bayar,Kelayakan Tanding");
+                    writer.newLine();
+                    for (Tim tim : snapshot) {
+                        writer.write(String.join(",",
+                                csvCell(String.valueOf(tim.getId())),
+                                csvCell(tim.getNamaCabang()),
+                                csvCell(tim.getNamaTim()),
+                                csvCell(tim.getTag()),
+                                csvCell(tim.getNamaKapten()),
+                                csvCell(tim.getKontak()),
+                                csvCell(tim.getStatusBayar()),
+                                csvCell(tim.isLayakTanding() ? "LAYAK TANDING" : "BELUM LAYAK")));
+                        writer.newLine();
+                    }
+                }
+                return snapshot.size();
+            }
+
+            @Override
+            protected void done() {
+                getView().setBusy(false, null);
+                try {
+                    int count = get();
+                    getView().showStatus("Berhasil mengekspor " + count + " tim ke " + targetPath.getFileName(),
+                            UiTheme.SUCCESS);
+                    JOptionPane.showMessageDialog(getView(),
+                            "Berhasil mengekspor " + count + " data tim ke:\n" + targetPath,
+                            "Export CSV Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    handleError(e);
+                } catch (ExecutionException e) {
+                    handleError(e.getCause() instanceof Exception cause ? cause : e);
+                }
+            }
+        }.execute();
+    }
+
+    private static String csvCell(String value) {
+        String safe = value == null ? "" : value;
+        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
+        }
+        return safe;
     }
 }
