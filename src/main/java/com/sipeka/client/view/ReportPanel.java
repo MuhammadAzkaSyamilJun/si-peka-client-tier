@@ -47,6 +47,7 @@ public class ReportPanel extends JPanel {
     // ===== Komponen Tab 1: Laporan Arus Kas =====
     private DefaultTableModel arusKasModel;
     private JTable arusKasTable;
+    private JTable klasemenTable;
     private final JTextField txtArusAwal = field("2026-11-01", "yyyy-MM-dd");
     private final JTextField txtArusAkhir = field("2026-12-31", "yyyy-MM-dd");
     private final JComboBox<String> cbArusJenis = new JComboBox<>(new String[]{"Semua", "MASUK", "KELUAR"});
@@ -150,15 +151,15 @@ public class ReportPanel extends JPanel {
         stats.add(statCard("Total Game Dimainkan", lblJmlGame, "Akumulasi game", AMBER));
         stats.add(statCard("Pemuncak Klasemen", lblPemuncak, "Unggulan #1 Playoffs", GREEN));
 
-        JTable table = table(klasemenModel);
-        render(table, centerRenderer(), 0, 2, 3, 4, 5, 6, 7);
-        render(table, textRenderer(
+        klasemenTable = table(klasemenModel);
+        render(klasemenTable, centerRenderer(), 0, 2, 3, 4, 5, 6, 7);
+        render(klasemenTable, textRenderer(
                 v -> (Integer) v > 0 ? "+" + v : String.valueOf(v),
                 SwingConstants.CENTER,
                 v -> (Integer) v > 0 ? GREEN : (Integer) v < 0 ? RED : TEXT_DARK), 8);
-        render(table, boldCenterRenderer(), 9);
-        render(table, badgeRenderer(), 10);
-        widths(table, 95, 195, 100, 72, 85, 78, 120, 110, 120, 75, 165);
+        render(klasemenTable, boldCenterRenderer(), 9);
+        render(klasemenTable, badgeRenderer(), 10);
+        widths(klasemenTable, 95, 195, 100, 72, 85, 78, 120, 110, 120, 75, 165);
 
         lblPemuncak.setFont(lblPemuncak.getFont().deriveFont(16f));
 
@@ -166,7 +167,7 @@ public class ReportPanel extends JPanel {
         wrap.add(stats, "growx, wrap");
         wrap.add(tableCard("Klasemen Akhir Regular Season",
                 "Urutan: Poin → Selisih Game → Game Menang  •  Status kelolosan fase Playoffs",
-                table, btnExportKompetisiPdf), "grow");
+                klasemenTable, btnExportKompetisiPdf), "grow");
         return wrap;
     }
 
@@ -301,6 +302,7 @@ public class ReportPanel extends JPanel {
     // ===== Getter Komponen & Input untuk Controller =====
 
     public JTable getArusKasTable() { return arusKasTable; }
+    public JTable getKlasemenTable() { return klasemenTable; }
     public String getArusAwalInput() { return txtArusAwal.getText(); }
     public String getArusAkhirInput() { return txtArusAkhir.getText(); }
     public String getArusJenisInput() { return (String) cbArusJenis.getSelectedItem(); }
