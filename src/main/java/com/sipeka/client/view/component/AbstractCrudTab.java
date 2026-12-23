@@ -11,12 +11,15 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTable;
+import javax.swing.JViewport;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
 import javax.swing.RowSorter;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.Color;
@@ -51,6 +54,7 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
     private final JPanel toolbarPanel = new JPanel(new MigLayout("fillx, insets 8 12 8 12, gapx 10"));
     private final ReadOnlyTableModel tableModel;
     private final JTable table;
+    private JScrollPane tableScroll;
     private final JLabel lblTitle;
     private final JLabel lblSubtitle;
     private final JLabel lblStatus = new JLabel(" ");
@@ -81,7 +85,6 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         toolbarPanel.setVisible(toolbarPanel.getComponentCount() > 0);
 
         table.setAutoCreateRowSorter(true);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         UiFactory.styleTable(table);
         StatusCellRenderer statusRenderer = new StatusCellRenderer();
@@ -101,9 +104,15 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         JSeparator divider = new JSeparator();
         divider.setForeground(UiTheme.BORDER);
 
-        JScrollPane tableScroll = UiFactory.createTableScrollPane(table);
+        tableScroll = UiFactory.createTableScrollPane(table);
         tableScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         tableScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        tableScroll.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updateTableResizeMode();
+            }
+        });
 
         JPanel card = UiFactory.createCard(new MigLayout(CARD_LAYOUT, CARD_COLUMNS, CARD_ROWS));
         card.add(headerBox);
@@ -129,6 +138,7 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
 
         installTableDeselectBehavior();
         installResponsiveListener();
+        updateTableResizeMode();
     }
 
     private void installTableDeselectBehavior() {
@@ -218,6 +228,37 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
             targetCols = desktopCols;
         }
         formPanel.setColumns(targetCols);
+        updateTableResizeMode();
+    }
+
+    /**
+     * Menyesuaikan mode resize JTable secara otomatis:
+     * penuh 100% jika lebar viewport >= total minWidth kolom, atau scroll horizontal jika lebih sempit.
+     */
+    protected void updateTableResizeMode() {
+        int viewportWidth = tableScroll != null ? tableScroll.getViewport().getWidth() : 0;
+        if (viewportWidth <= 0 && table.getParent() instanceof JViewport viewport) {
+            viewportWidth = viewport.getWidth();
+        }
+        if (viewportWidth <= 0) {
+            viewportWidth = getWidth();
+        }
+        if (viewportWidth <= 0) {
+            return;
+        }
+        TableColumnModel columnModel = table.getColumnModel();
+        int minTotalWidth = 0;
+        for (int i = 0; i < columnModel.getColumnCount(); i++) {
+            TableColumn col = columnModel.getColumn(i);
+            int colMin = col.getMinWidth();
+            minTotalWidth += colMin > 15 ? colMin : col.getPreferredWidth();
+        }
+        int targetMode = viewportWidth >= minTotalWidth
+                ? JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS
+                : JTable.AUTO_RESIZE_OFF;
+        if (table.getAutoResizeMode() != targetMode) {
+            table.setAutoResizeMode(targetMode);
+        }
     }
 
     /** Subclass dapat menyesuaikan jumlah kolom grid form (default: 3 kolom). */
