@@ -44,6 +44,16 @@ Setelah build selesai, jalankan file jar hasil build di folder `target/`:
 java -jar target/si-peka-client-tier-1.0-SNAPSHOT.jar
 ```
 
+## Akun Demo / Login
+
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| Admin | `nana_admin` | `admin123` |
+| Operator | `alex_ops` | `operator123` |
+| Bendahara | `azka_kas` | `bendahara123` |
+| Peserta | `peserta_00015` | `pass15` |
+
+
 ## Catatan
 - Jika muncul error `no main manifest attribute` atau `ClassNotFoundException`, pastikan menggunakan file `.jar` hasil shade (bukan `original-...`).
 - Aplikasi membutuhkan koneksi jaringan ke server API SI-PEKA untuk fitur login dan data kompetisi.
