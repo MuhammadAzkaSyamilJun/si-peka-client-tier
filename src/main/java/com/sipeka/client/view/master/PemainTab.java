@@ -182,6 +182,7 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
             toolbarRef.repaint();
         }
 
+        updateTableResizeMode();
         revalidate();
         repaint();
     }

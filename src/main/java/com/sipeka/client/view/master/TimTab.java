@@ -184,6 +184,7 @@ public final class TimTab extends AbstractCrudTab<Tim> {
             toolbarRef.repaint();
         }
 
+        updateTableResizeMode();
         revalidate();
         repaint();
     }
